@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">My Expense Book</string>
+    <string name="shortcut_add_expense_short">Add Expense</string>
+    <string name="shortcut_add_expense_long">Add Expense</string>
+    <string name="shortcut_add_income_short">Add Income</string>
+    <string name="shortcut_add_income_long">Add Income</string>
+    <string name="widget_quick_expense_name">Quick Expense</string>
+    <string name="widget_quick_income_name">Quick Income</string>
+    <string name="widget_budget_summary_name">Budget Summary</string>
+    <string name="tile_quick_expense_label">Add Expense</string>
+</resources>

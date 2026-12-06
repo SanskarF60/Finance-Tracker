@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_expense"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_add_expense_short"
+        android:shortcutLongLabel="@string/shortcut_add_expense_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="myexpensebook://quick-add?type=expense"
+            android:targetPackage="com.myexpensebook.app.my_expense_book"
+            android:targetClass="com.myexpensebook.app.my_expense_book.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="add_income"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_add_income_short"
+        android:shortcutLongLabel="@string/shortcut_add_income_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="myexpensebook://quick-add?type=income"
+            android:targetPackage="com.myexpensebook.app.my_expense_book"
+            android:targetClass="com.myexpensebook.app.my_expense_book.MainActivity" />
+    </shortcut>
+</shortcuts>
