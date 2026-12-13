@@ -384,23 +384,33 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
                     : (val) => setState(() => _allowChildren = val),
               ),
               const SizedBox(height: AppSpacing.md),
-              Text('Icon', style: Theme.of(context).textTheme.labelLarge),
+              Text('Emoji', style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: LedgerIconCatalog.icons.entries.map((entry) {
-                  final selected = entry.key == _iconKey;
-                  return ChoiceChip(
-                    label: Icon(
-                      entry.value,
-                      size: AppIconSizes.sm,
-                      color: selected ? Color(_colorValue) : null,
+              TextFormField(
+                initialValue: LedgerIconCatalog.emojiFor(_iconKey),
+                enabled: !_isSaving,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 32),
+                decoration: InputDecoration(
+                  hintText: 'Tap to pick emoji from keyboard',
+                  hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFF1A1A1D),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.08),
                     ),
-                    selected: selected,
-                    onSelected: (_) => setState(() => _iconKey = entry.key),
-                  );
-                }).toList(),
+                  ),
+                ),
+                onChanged: (value) {
+                  final trimmed = value.trim();
+                  if (trimmed.isNotEmpty) {
+                    setState(() => _iconKey = trimmed.characters.first);
+                  }
+                },
               ),
               const SizedBox(height: AppSpacing.lg),
               Text('Color', style: Theme.of(context).textTheme.labelLarge),

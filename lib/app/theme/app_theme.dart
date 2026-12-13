@@ -18,15 +18,28 @@ abstract final class AppTheme {
     required Brightness brightness,
     required AppSemanticColors semanticColors,
   }) {
-    final colorScheme = ColorScheme.fromSeed(
+    final baseScheme = ColorScheme.fromSeed(
       seedColor: AppColors.primary,
       brightness: brightness,
     );
+    final colorScheme = brightness == Brightness.dark
+        ? baseScheme.copyWith(
+            surface: const Color(0xFF000000),
+            surfaceContainerLowest: const Color(0xFF000000),
+            surfaceContainerLow: const Color(0xFF121216),
+            surfaceContainer: const Color(0xFF17171C),
+            surfaceContainerHigh: const Color(0xFF1E1E24),
+            surfaceContainerHighest: const Color(0xFF26262E),
+          )
+        : baseScheme;
 
     final baseTheme = ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,
+      scaffoldBackgroundColor: brightness == Brightness.dark
+          ? const Color(0xFF000000)
+          : colorScheme.surface,
     );
 
     final outlineBorder = OutlineInputBorder(

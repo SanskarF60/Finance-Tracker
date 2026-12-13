@@ -17,11 +17,9 @@ import 'package:my_expense_book/features/budgets/presentation/budget_form_screen
 import 'package:my_expense_book/features/budgets/presentation/budgets_screen.dart';
 import 'package:my_expense_book/features/contacts/presentation/contact_detail_screen.dart';
 import 'package:my_expense_book/features/contacts/presentation/contacts_screen.dart';
-import 'package:my_expense_book/features/home/presentation/home_screen.dart';
 import 'package:my_expense_book/features/home/presentation/splash_screen.dart';
 import 'package:my_expense_book/features/ledgers/presentation/ledger_detail_screen.dart';
 import 'package:my_expense_book/features/ledgers/presentation/ledger_form_screen.dart';
-import 'package:my_expense_book/features/ledgers/presentation/ledgers_screen.dart';
 import 'package:my_expense_book/features/quick_add/presentation/quick_entry_sheet.dart';
 import 'package:my_expense_book/features/quick_add/presentation/transfer_screen.dart';
 import 'package:my_expense_book/features/recurring/presentation/recurring_form_screen.dart';
@@ -74,7 +72,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       if (location == '/splash' || location == '/setup') {
-        return '/home';
+        return '/tap';
       }
 
       return null;
@@ -242,14 +240,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/home',
-                builder: (context, state) => const HomeScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/activity',
                 builder: (context, state) => const ActivityScreen(),
               ),
             ],
@@ -257,8 +247,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/ledgers',
-                builder: (context, state) => const LedgersScreen(),
+                path: '/tap',
+                builder: (context, state) =>
+                    const Scaffold(body: SafeArea(child: QuickEntrySheet())),
               ),
             ],
           ),
@@ -285,39 +276,16 @@ class AppShellScaffold extends StatelessWidget {
 
   final StatefulNavigationShell navigationShell;
 
-  int _branchToNavIndex(int branchIndex) {
-    return switch (branchIndex) {
-      0 => 0, // Home
-      1 => 1, // Activity
-      2 => 3, // Ledgers (skips Add at 2)
-      3 => 4, // Reports
-      _ => 0,
-    };
-  }
-
   void _onDestinationSelected(BuildContext context, int navIndex) {
-    if (navIndex == 2) {
-      QuickEntrySheet.show(context);
-      return;
-    }
-
-    final branchIndex = switch (navIndex) {
-      0 => 0,
-      1 => 1,
-      3 => 2,
-      4 => 3,
-      _ => 0,
-    };
-
     navigationShell.goBranch(
-      branchIndex,
-      initialLocation: branchIndex == navigationShell.currentIndex,
+      navIndex,
+      initialLocation: navIndex == navigationShell.currentIndex,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final selectedNavIndex = _branchToNavIndex(navigationShell.currentIndex);
+    final selectedNavIndex = navigationShell.currentIndex.clamp(0, 2);
 
     return BackButtonListener(
       onBackButtonPressed: () async {
@@ -337,75 +305,25 @@ class AppShellScaffold extends StatelessWidget {
         child: Scaffold(
           body: navigationShell,
           bottomNavigationBar: NavigationBar(
-            height: 74,
+            height: 70,
             selectedIndex: selectedNavIndex,
             onDestinationSelected: (index) =>
                 _onDestinationSelected(context, index),
-            destinations: [
-              const NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded),
-                label: 'Home',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long_rounded),
-                label: 'Activity',
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.list_alt_outlined),
+                selectedIcon: Icon(Icons.list_alt_rounded),
+                label: 'History',
               ),
               NavigationDestination(
-                icon: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Theme.of(context).colorScheme.primary,
-                        Theme.of(context).colorScheme.tertiary,
-                      ],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.primary.withValues(alpha: 0.4),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.add_rounded,
-                    size: 28,
-                    color: Theme.of(context).colorScheme.onPrimary,
-                  ),
-                ),
-                selectedIcon: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  child: Icon(
-                    Icons.add_rounded,
-                    size: 28,
-                    color: Theme.of(context).colorScheme.onPrimary,
-                  ),
-                ),
+                icon: Icon(Icons.radio_button_checked_outlined),
+                selectedIcon: Icon(Icons.radio_button_checked_rounded),
                 label: 'Add',
               ),
-              const NavigationDestination(
-                icon: Icon(Icons.account_tree_outlined),
-                selectedIcon: Icon(Icons.account_tree_rounded),
-                label: 'Ledgers',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.bar_chart_outlined),
-                selectedIcon: Icon(Icons.bar_chart_rounded),
-                label: 'Reports',
+              NavigationDestination(
+                icon: Icon(Icons.show_chart_outlined),
+                selectedIcon: Icon(Icons.show_chart_rounded),
+                label: 'Analytics',
               ),
             ],
           ),

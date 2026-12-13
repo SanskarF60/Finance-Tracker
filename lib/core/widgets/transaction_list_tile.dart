@@ -14,6 +14,7 @@ class TransactionListTile extends StatelessWidget {
     required this.kind,
     this.currencyCode = 'USD',
     this.subtitle,
+    this.emoji,
     this.icon,
     this.trailingBadge,
     this.onTap,
@@ -25,6 +26,7 @@ class TransactionListTile extends StatelessWidget {
   final TransactionKind kind;
   final String currencyCode;
   final String? subtitle;
+  final String? emoji;
   final IconData? icon;
   final Widget? trailingBadge;
   final VoidCallback? onTap;
@@ -72,19 +74,28 @@ class TransactionListTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: AppRadius.mdAll,
+              if (emoji != null)
+                SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Center(
+                    child: Text(emoji!, style: const TextStyle(fontSize: 26)),
+                  ),
+                )
+              else
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: iconBg,
+                    borderRadius: AppRadius.mdAll,
+                  ),
+                  child: Icon(
+                    icon ?? defaultIcon,
+                    size: AppIconSizes.md,
+                    color: iconFg,
+                  ),
                 ),
-                child: Icon(
-                  icon ?? defaultIcon,
-                  size: AppIconSizes.md,
-                  color: iconFg,
-                ),
-              ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(

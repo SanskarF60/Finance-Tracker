@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:my_expense_book/app/state/finance_providers.dart';
 import 'package:my_expense_book/app/theme/app_tokens.dart';
-import 'package:my_expense_book/core/utils/money_input_parser.dart';
 import 'package:my_expense_book/core/widgets/widgets.dart';
 import 'package:my_expense_book/domain/entities/entities.dart';
 import 'package:my_expense_book/domain/value_objects/domain_enums.dart';
@@ -62,6 +61,16 @@ class QuickEntrySheet extends ConsumerStatefulWidget {
   ConsumerState<QuickEntrySheet> createState() => _QuickEntrySheetState();
 }
 
+enum _PaymentMethod {
+  cash('Cash', AccountType.cash),
+  bank('Bank', AccountType.bank),
+  creditCard('Credit Card', AccountType.card);
+
+  const _PaymentMethod(this.label, this.accountType);
+  final String label;
+  final AccountType accountType;
+}
+
 class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   final TextEditingController _noteController = TextEditingController();
   final TextEditingController _referenceController = TextEditingController();
@@ -76,6 +85,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   late String _amountText;
   String? _ledgerId;
   String? _accountId;
+  _PaymentMethod _paymentMethod = _PaymentMethod.cash;
   late DateTime _transactionDate;
   String? _contactId;
 
@@ -192,40 +202,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     if (chosen != null && mounted) {
       setState(() {
         _ledgerId = chosen.id;
-        _statusMessage = null;
-      });
-    }
-  }
-
-  Future<void> _pickAccount(FinanceState state) async {
-    FocusScope.of(context).unfocus();
-    final activeAccounts = state.accounts.where((a) => !a.isArchived).toList();
-    final chosen = await AppBottomSheet.show<Account>(
-      context,
-      title: 'Select Account',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: activeAccounts
-            .map(
-              (acc) => ListTile(
-                leading: const Icon(Icons.account_balance_wallet_outlined),
-                title: Text(acc.name),
-                subtitle: Text(acc.type.displayLabel),
-                trailing: acc.id == _accountId
-                    ? Icon(
-                        Icons.check_rounded,
-                        color: Theme.of(context).colorScheme.primary,
-                      )
-                    : null,
-                onTap: () => Navigator.of(context).pop(acc),
-              ),
-            )
-            .toList(),
-      ),
-    );
-    if (chosen != null && mounted) {
-      setState(() {
-        _accountId = chosen.id;
         _statusMessage = null;
       });
     }
@@ -354,7 +330,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     if (!_hasUnsavedChanges) {
       ref.read(quickEntryDraftProvider.notifier).clearDraft();
       setState(() => _allowImmediatePop = true);
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        } else {
+          context.go('/home');
+        }
+      }
       return;
     }
 
@@ -386,11 +368,19 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     if (action == 'draft') {
       ref.read(quickEntryDraftProvider.notifier).saveDraft(_currentDraft());
       setState(() => _allowImmediatePop = true);
-      Navigator.of(context).pop();
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        context.go('/home');
+      }
     } else if (action == 'discard') {
       ref.read(quickEntryDraftProvider.notifier).clearDraft();
       setState(() => _allowImmediatePop = true);
-      Navigator.of(context).pop();
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        context.go('/home');
+      }
     }
   }
 
@@ -417,16 +407,23 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       return;
     }
 
-    final account = state.accounts.cast<Account?>().firstWhere(
-      (a) => a?.id == _accountId && !(a?.isArchived ?? true),
+    var account = state.accounts.cast<Account?>().firstWhere(
+      (a) => !(a?.isArchived ?? true) && a?.type == _paymentMethod.accountType,
       orElse: () => null,
     );
     if (account == null) {
-      setState(() {
-        _statusMessage = 'Select a valid payment account.';
-        _statusIsError = true;
-      });
-      return;
+      final now = DateTime.now().toUtc();
+      final currencyCode =
+          state.activeBook?.currencyCode ?? state.settings.defaultCurrencyCode;
+      account = Account(
+        id: const Uuid().v4(),
+        name: _paymentMethod.label,
+        type: _paymentMethod.accountType,
+        openingBalanceMinor: 0,
+        currencyCode: currencyCode,
+        openingDate: now,
+      );
+      await ref.read(financeStateProvider.notifier).saveAccount(account);
     }
 
     setState(() {
@@ -469,13 +466,23 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           _noteController.clear();
           _referenceController.clear();
           _contactId = null;
-          _statusMessage = 'Transaction saved. Ready for next entry.';
+          _statusMessage = 'Saved!';
           _statusIsError = false;
         });
       } else {
-        setState(() => _allowImmediatePop = true);
+        setState(() {
+          _allowImmediatePop = true;
+          _amountText = '0';
+          _noteController.clear();
+          _referenceController.clear();
+          _contactId = null;
+        });
         final messenger = ScaffoldMessenger.maybeOf(context);
-        Navigator.of(context).pop();
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        } else {
+          context.go('/home');
+        }
         messenger?.showSnackBar(
           const SnackBar(content: Text('Transaction saved')),
         );
@@ -562,9 +569,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 }
               }
 
-              final selectedAccount = state.accounts
-                  .cast<Account?>()
-                  .firstWhere((a) => a?.id == _accountId, orElse: () => null);
               final selectedContact = state.contacts
                   .cast<Contact?>()
                   .firstWhere((c) => c?.id == _contactId, orElse: () => null);
@@ -732,6 +736,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                                     Expanded(
                                       child: _CategoryTile(
                                         label: l.name,
+                                        emoji: LedgerIconCatalog.emojiFor(
+                                          l.icon,
+                                        ),
                                         icon: LedgerIconCatalog.resolve(l.icon),
                                         color: Color(l.color),
                                         isSelected: _ledgerId == l.id,
@@ -764,57 +771,63 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                                 child: IntrinsicHeight(
                                   child: Row(
                                     children: [
-                                      Expanded(
-                                        child: InkWell(
-                                          onTap: _isSaving
-                                              ? null
-                                              : () => _pickAccount(state),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: AppSpacing.sm,
-                                              vertical: AppSpacing.md,
-                                            ),
-                                            child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                Icon(
-                                                  Icons
-                                                      .account_balance_wallet_outlined,
-                                                  size: AppIconSizes.sm,
-                                                  color: colorScheme.primary,
-                                                ),
-                                                const SizedBox(
-                                                  width: AppSpacing.xs,
-                                                ),
-                                                Flexible(
-                                                  child: Text(
-                                                    selectedAccount?.name ??
-                                                        'Select Account',
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: theme
-                                                        .textTheme
-                                                        .labelLarge
-                                                        ?.copyWith(
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
+                                      for (final method
+                                          in _PaymentMethod.values) ...[
+                                        if (method != _PaymentMethod.cash)
+                                          const VerticalDivider(width: 1),
+                                        Expanded(
+                                          child: InkWell(
+                                            onTap: _isSaving
+                                                ? null
+                                                : () => setState(() {
+                                                    _paymentMethod = method;
+                                                    _statusMessage = null;
+                                                  }),
+                                            child: Container(
+                                              color: _paymentMethod == method
+                                                  ? colorScheme.primaryContainer
+                                                        .withValues(alpha: 0.45)
+                                                  : null,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: AppSpacing.xs,
+                                                    vertical: AppSpacing.md,
                                                   ),
+                                              child: Center(
+                                                child: Text(
+                                                  method.label,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: theme
+                                                      .textTheme
+                                                      .labelLarge
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            _paymentMethod ==
+                                                                method
+                                                            ? FontWeight.w700
+                                                            : FontWeight.w500,
+                                                        color:
+                                                            _paymentMethod ==
+                                                                method
+                                                            ? colorScheme
+                                                                  .primary
+                                                            : null,
+                                                      ),
                                                 ),
-                                              ],
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
+                                      ],
                                       const VerticalDivider(width: 1),
                                       Expanded(
                                         child: InkWell(
                                           onTap: _isSaving ? null : _pickDate,
                                           child: Padding(
                                             padding: const EdgeInsets.symmetric(
-                                              horizontal: AppSpacing.sm,
+                                              horizontal: AppSpacing.xs,
                                               vertical: AppSpacing.md,
                                             ),
                                             child: Row(
@@ -823,12 +836,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                                               children: [
                                                 Icon(
                                                   Icons.calendar_today_outlined,
-                                                  size: AppIconSizes.sm,
+                                                  size: AppIconSizes.xs,
                                                   color: colorScheme.primary,
                                                 ),
-                                                const SizedBox(
-                                                  width: AppSpacing.xs,
-                                                ),
+                                                const SizedBox(width: 4),
                                                 Flexible(
                                                   child: Text(
                                                     dateLabel,
@@ -841,53 +852,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                                                         ?.copyWith(
                                                           fontWeight:
                                                               FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const VerticalDivider(width: 1),
-                                      Expanded(
-                                        child: InkWell(
-                                          onTap: _isSaving
-                                              ? null
-                                              : () => _pickContact(state),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: AppSpacing.sm,
-                                              vertical: AppSpacing.md,
-                                            ),
-                                            child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                Icon(
-                                                  Icons.person_outline_rounded,
-                                                  size: AppIconSizes.sm,
-                                                  color: colorScheme.primary,
-                                                ),
-                                                const SizedBox(
-                                                  width: AppSpacing.xs,
-                                                ),
-                                                Flexible(
-                                                  child: Text(
-                                                    selectedContact?.name ??
-                                                        'Person',
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: theme
-                                                        .textTheme
-                                                        .labelLarge
-                                                        ?.copyWith(
-                                                          fontWeight:
-                                                              selectedContact !=
-                                                                  null
-                                                              ? FontWeight.w600
-                                                              : FontWeight.w500,
                                                         ),
                                                   ),
                                                 ),
@@ -1036,10 +1000,12 @@ class _CategoryTile extends StatelessWidget {
     required this.isSelected,
     required this.enabled,
     required this.onTap,
+    this.emoji,
     this.isAccentLabel = false,
   });
 
   final String label;
+  final String? emoji;
   final IconData icon;
   final Color color;
   final bool isSelected;
@@ -1066,20 +1032,24 @@ class _CategoryTile extends StatelessWidget {
               height: 52,
               decoration: BoxDecoration(
                 color: isSelected
-                    ? colorScheme.primaryContainer
+                    ? colorScheme.primaryContainer.withValues(alpha: 0.5)
                     : isAccentLabel
                     ? colorScheme.surfaceContainerHighest
-                    : color.withValues(alpha: 0.14),
+                    : Colors.transparent,
                 borderRadius: AppRadius.lgAll,
                 border: Border.all(
                   color: isSelected ? colorScheme.primary : Colors.transparent,
                   width: 2,
                 ),
               ),
-              child: Icon(
-                icon,
-                color: isSelected ? colorScheme.primary : color,
-                size: AppIconSizes.lg,
+              child: Center(
+                child: emoji != null
+                    ? Text(emoji!, style: const TextStyle(fontSize: 28))
+                    : Icon(
+                        icon,
+                        color: isSelected ? colorScheme.primary : color,
+                        size: AppIconSizes.lg,
+                      ),
               ),
             ),
             const SizedBox(height: AppSpacing.xs),

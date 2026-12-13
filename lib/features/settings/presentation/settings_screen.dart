@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import 'package:my_expense_book/app/state/auth_provider.dart';
 import 'package:my_expense_book/app/state/finance_providers.dart';
@@ -451,23 +450,6 @@ class SettingsScreen extends ConsumerWidget {
                     leading: const Icon(Icons.person_outline_rounded),
                     title: Text(authProfile.name),
                     subtitle: Text(authProfile.email),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: Icon(
-                      authProfile.lastCloudSyncAt != null
-                          ? Icons.cloud_done_outlined
-                          : Icons.cloud_outlined,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    title: const Text('Cloud Backup & Sync'),
-                    subtitle: Text(
-                      authProfile.lastCloudSyncAt != null
-                          ? 'Uploaded up to ${DateFormat.yMMMd().add_jm().format(authProfile.lastCloudSyncAt!.toLocal())}'
-                          : 'Upload, pull & manage your cloud data',
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push('/cloud-sync'),
                   ),
                   const Divider(height: 1),
                   ListTile(

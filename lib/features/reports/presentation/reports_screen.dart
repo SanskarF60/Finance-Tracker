@@ -1,17 +1,35 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import 'package:my_expense_book/app/state/finance_providers.dart';
 import 'package:my_expense_book/app/theme/app_tokens.dart';
 import 'package:my_expense_book/core/widgets/widgets.dart';
-import 'package:my_expense_book/domain/services/budget_calculator.dart';
-import 'package:my_expense_book/domain/services/report_calculator.dart';
-import 'package:my_expense_book/features/reports/presentation/widgets/report_components.dart';
+import 'package:my_expense_book/domain/entities/entities.dart';
+import 'package:my_expense_book/domain/value_objects/domain_enums.dart';
+import 'package:my_expense_book/features/ledgers/presentation/ledger_icons.dart';
 
-/// Reports Dashboard (Part 18) providing structured navigation to all
-/// financial reports backed by live local data and a consistent date policy.
+String _formatMoney(int minorUnits, String currencyCode) {
+  final symbol = switch (currencyCode.toUpperCase()) {
+    'INR' => '₹',
+    'USD' => r'$',
+    'EUR' => '€',
+    'GBP' => '£',
+    'JPY' => '¥',
+    _ => '$currencyCode ',
+  };
+  final value = minorUnits / 100.0;
+  final formatted = minorUnits % 100 == 0
+      ? NumberFormat.decimalPattern().format(value.round())
+      : NumberFormat('#,##0.00').format(value);
+  return '$symbol$formatted';
+}
+
+enum _SpendingPeriod { week, month, year }
+
+/// Tappy-inspired Spending / Analytics screen with Week, Month, Year tabs,
+/// pace projection, 12-month bar chart, and emoji category breakdown.
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
 
@@ -20,225 +38,282 @@ class ReportsScreen extends ConsumerStatefulWidget {
 }
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
-  late ReportDateRange _dateRange;
-
-  @override
-  void initState() {
-    super.initState();
-    _dateRange = ReportDateRange.thisMonth();
-  }
+  _SpendingPeriod _period = _SpendingPeriod.month;
 
   @override
   Widget build(BuildContext context) {
-    final financeAsync = ref.watch(financeStateProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final financeAsync = ref.watch(financeStateProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Reports'),
+        title: const Text(
+          'Spending',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        centerTitle: true,
         actions: [
-          IconButton(
-            tooltip: 'Export CSV',
-            onPressed: () => context.push('/export-csv'),
-            icon: const Icon(Icons.ios_share_rounded),
-          ),
-          IconButton(
-            tooltip: 'Search',
-            onPressed: () => context.push('/search'),
-            icon: const Icon(Icons.search_rounded),
-          ),
           IconButton(
             tooltip: 'Settings',
             onPressed: () => context.push('/settings'),
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(Icons.tune_rounded),
           ),
         ],
       ),
       body: financeAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => AppErrorState(
-          title: 'Failed to load reports',
-          message: '$err',
+        error: (error, _) => AppErrorState(
+          title: 'Could Not Load Analytics',
+          message: error.toString(),
           onRetry: () => ref.read(financeStateProvider.notifier).retry(),
         ),
         data: (state) {
-          final currencyCode = state.settings.defaultCurrencyCode;
-          final balances = ref.watch(accountBalancesProvider);
+          final now = DateTime.now().toLocal();
+          final today = DateTime(now.year, now.month, now.day);
+          final currencyCode =
+              state.activeBook?.currencyCode ??
+              state.settings.defaultCurrencyCode;
 
-          final input = ReportCalculationInput(
-            accounts: state.accounts,
-            ledgers: state.ledgers,
-            ledgerTree: state.ledgerTree,
-            transactions: state.transactions,
-            transactionIndex: state.transactionIndex,
-            budgets: state.budgets,
-            contacts: state.contacts,
-            dateRange: _dateRange,
-            accountBalances: balances,
-            accountingEntries: state.accountingEntries,
-          );
+          late final DateTime startLocal;
+          late final DateTime endLocal;
+          late final String periodNoun;
+          switch (_period) {
+            case _SpendingPeriod.week:
+              final weekdayOffset = today.weekday - 1;
+              startLocal = today.subtract(Duration(days: weekdayOffset));
+              endLocal = startLocal.add(const Duration(days: 6));
+              periodNoun = 'week';
+            case _SpendingPeriod.month:
+              startLocal = DateTime(today.year, today.month, 1);
+              endLocal = DateTime(today.year, today.month + 1, 0);
+              periodNoun = 'month';
+            case _SpendingPeriod.year:
+              startLocal = DateTime(today.year, 1, 1);
+              endLocal = DateTime(today.year, 12, 31);
+              periodNoun = 'year';
+          }
 
-          final balanceSheet = const BalanceSheetReportCalculator().calculate(
-            input,
-          );
-          final incomeExpense = const IncomeExpenseReportCalculator().calculate(
-            input,
-          );
-          final cashFlow = const CashFlowReportCalculator().calculate(input);
+          var spentMinor = 0;
+          var incomeMinor = 0;
+          final byLedgerMinor = <String, int>{};
+          final monthlyTotals = List<int>.filled(12, 0);
 
-          final totalBudgetMinor = BudgetCalculator.overallBudgetTotalMinor(
-            state.budgets,
-            state.ledgerTree,
-          );
-          final totalBudgetSpentMinor =
-              BudgetCalculator.overallBudgetSpentMinor(
-                activeBudgets: state.budgets,
-                tree: state.ledgerTree,
-                transactions: state.transactions,
-                referenceDate: _dateRange.endUtc,
-              );
+          for (final tx in state.transactions) {
+            final d = tx.transactionDate.toLocal();
+            final txDay = DateTime(d.year, d.month, d.day);
 
-          final activeLedgerCount = state.ledgers
-              .where((l) => !l.isArchived)
-              .length;
-          final activeContactCount = state.contacts
-              .where((c) => !c.isArchived)
-              .length;
+            if (tx.type == TransactionType.expense && d.year == today.year) {
+              monthlyTotals[d.month - 1] += tx.amountMinor;
+            }
+
+            if (txDay.isBefore(startLocal) || txDay.isAfter(endLocal)) {
+              continue;
+            }
+            if (tx.type == TransactionType.expense) {
+              spentMinor += tx.amountMinor;
+              final lid = tx.ledgerId;
+              if (lid != null) {
+                byLedgerMinor[lid] = (byLedgerMinor[lid] ?? 0) + tx.amountMinor;
+              }
+            } else if (tx.type == TransactionType.income) {
+              incomeMinor += tx.amountMinor;
+            }
+          }
+
+          final ledgerMap = <String, Ledger>{
+            for (final l in state.ledgers) l.id: l,
+          };
+          final sortedCategories = byLedgerMinor.entries.toList()
+            ..sort((a, b) => b.value.compareTo(a.value));
+
+          final daysElapsed = (today.difference(startLocal).inDays + 1).clamp(
+            1,
+            366,
+          );
+          final totalDaysInPeriod = (endLocal.difference(startLocal).inDays + 1)
+              .clamp(1, 366);
+          final dailyAvgMinor = (spentMinor / daysElapsed).round();
+          final projectedMinor = dailyAvgMinor * totalDaysInPeriod;
 
           return ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
             children: [
-              Text(
-                'Understand where your money goes.',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ReportDateRangeSelector(
-                selectedRange: _dateRange,
-                onChanged: (next) => setState(() => _dateRange = next),
-              ),
-              const SizedBox(height: AppSpacing.md),
+              // Week / Month / Year pill selector
               Row(
                 children: [
-                  Expanded(
-                    child: ReportSummaryCard(
-                      label: 'Net Worth',
-                      minorUnits: balanceSheet.netWorthMinor,
-                      currencyCode: currencyCode,
-                      tone: balanceSheet.netWorthMinor >= 0
-                          ? AmountTone.income
-                          : AmountTone.expense,
-                    ),
+                  _PeriodPill(
+                    label: 'Week',
+                    selected: _period == _SpendingPeriod.week,
+                    onTap: () => setState(() => _period = _SpendingPeriod.week),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: ReportSummaryCard(
-                      label: 'Net (${_dateRange.label})',
-                      minorUnits: incomeExpense.netMinor,
-                      currencyCode: currencyCode,
-                      tone: incomeExpense.netMinor >= 0
-                          ? AmountTone.income
-                          : AmountTone.expense,
-                      showSign: true,
-                    ),
+                  const SizedBox(width: AppSpacing.sm),
+                  _PeriodPill(
+                    label: 'Month',
+                    selected: _period == _SpendingPeriod.month,
+                    onTap: () =>
+                        setState(() => _period = _SpendingPeriod.month),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  _PeriodPill(
+                    label: 'Year',
+                    selected: _period == _SpendingPeriod.year,
+                    onTap: () => setState(() => _period = _SpendingPeriod.year),
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              _ReportCard(
-                icon: Icons.account_balance_outlined,
-                title: 'Balance Sheet',
-                subtitle: 'Assets, liabilities and net worth',
-                trailing: AmountDisplay(
-                  minorUnits: balanceSheet.netWorthMinor,
-                  currencyCode: currencyCode,
-                  tone: balanceSheet.netWorthMinor >= 0
-                      ? AmountTone.income
-                      : AmountTone.expense,
-                  size: AmountSize.small,
-                ),
-                onTap: () => context.push('/reports/balance-sheet'),
+
+              // Spent & Income cards
+              Row(
+                children: [
+                  Expanded(
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Spent this $periodNoun',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              _formatMoney(spentMinor, currencyCode),
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_period != _SpendingPeriod.year) ...[
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Income this $periodNoun',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                incomeMinor > 0
+                                    ? _formatMoney(incomeMinor, currencyCode)
+                                    : '—',
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: incomeMinor > 0
+                                      ? context.semanticColors.income
+                                      : colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-              _ReportCard(
-                icon: Icons.swap_vert_rounded,
-                title: 'Income & Expenses',
-                subtitle: 'Track earnings and spending',
-                trailing: AmountDisplay(
-                  minorUnits: incomeExpense.netMinor,
-                  currencyCode: currencyCode,
-                  tone: incomeExpense.netMinor >= 0
-                      ? AmountTone.income
-                      : AmountTone.expense,
-                  size: AmountSize.small,
-                  showSign: true,
-                ),
-                onTap: () => context.push('/reports/income-expenses'),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              _ReportCard(
-                icon: Icons.account_tree_outlined,
-                title: 'Ledger Summary',
-                subtitle: 'All ledgers and sub-ledgers',
-                trailing: AppStatusBadge(label: '$activeLedgerCount ledgers'),
-                onTap: () => context.push('/reports/ledger-summary'),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              _ReportCard(
-                icon: Icons.pie_chart_outline_rounded,
-                title: 'Budget vs Actual',
-                subtitle: 'Planned versus actual spending',
-                trailing: totalBudgetMinor > 0
-                    ? AmountDisplay(
-                        minorUnits: totalBudgetSpentMinor,
-                        currencyCode: currencyCode,
-                        tone: totalBudgetSpentMinor > totalBudgetMinor
-                            ? AmountTone.expense
-                            : AmountTone.neutral,
-                        size: AmountSize.small,
-                      )
-                    : const AppStatusBadge(label: 'No budgets'),
-                onTap: () => context.push('/reports/budget-vs-actual'),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              _ReportCard(
-                icon: Icons.calendar_view_month_outlined,
-                title: 'Monthly Comparison',
-                subtitle: 'Compare financial periods',
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => context.push('/reports/monthly-comparison'),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              _ReportCard(
-                icon: Icons.payments_outlined,
-                title: 'Cash Flow',
-                subtitle: 'Cash and bank movements',
-                trailing: AppStatusBadge(
-                  label: '${cashFlow.liquidAccountCount} accounts',
-                ),
-                onTap: () => context.push('/reports/cash-flow'),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              _ReportCard(
-                icon: Icons.people_outline_rounded,
-                title: 'Person / Vendor Ledger',
-                subtitle: 'Payments and financial history',
-                trailing: AppStatusBadge(label: '$activeContactCount contacts'),
-                onTap: () => context.push('/reports/vendor-ledger'),
-              ),
-              if (kDebugMode) ...[
+
+              if (_period != _SpendingPeriod.year) ...[
                 const SizedBox(height: AppSpacing.md),
+                RichText(
+                  text: TextSpan(
+                    style: theme.textTheme.bodyMedium,
+                    children: [
+                      TextSpan(
+                        text: 'On pace for ',
+                        style: TextStyle(color: colorScheme.onSurfaceVariant),
+                      ),
+                      TextSpan(
+                        text: _formatMoney(projectedMinor, currencyCode),
+                        style: TextStyle(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 2),
                 Text(
-                  'All report metrics are computed strictly from local data.',
-                  style: theme.textTheme.labelSmall?.copyWith(
+                  '${_formatMoney(dailyAvgMinor, currencyCode)}/day average',
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
-                  textAlign: TextAlign.center,
                 ),
               ],
+
+              if (_period == _SpendingPeriod.year) ...[
+                const SizedBox(height: AppSpacing.md),
+                _YearlyBarChartCard(
+                  monthlyTotals: monthlyTotals,
+                  accentColor: colorScheme.primary,
+                ),
+              ],
+
+              const SizedBox(height: AppSpacing.lg),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'By category',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      if (sortedCategories.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.lg,
+                          ),
+                          child: Center(
+                            child: Text(
+                              'No expenses recorded for this $periodNoun yet.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        for (final entry in sortedCategories) ...[
+                          _CategoryBreakdownRow(
+                            ledger: ledgerMap[entry.key],
+                            amountMinor: entry.value,
+                            totalSpentMinor: spentMinor,
+                            currencyCode: currencyCode,
+                            onTap: () => context.push('/ledgers/${entry.key}'),
+                          ),
+                          if (entry != sortedCategories.last)
+                            const SizedBox(height: AppSpacing.md),
+                        ],
+                    ],
+                  ),
+                ),
+              ),
             ],
           );
         },
@@ -247,19 +322,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 }
 
-class _ReportCard extends StatelessWidget {
-  const _ReportCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.trailing,
+class _PeriodPill extends StatelessWidget {
+  const _PeriodPill({
+    required this.label,
+    required this.selected,
     required this.onTap,
   });
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget trailing;
+  final String label;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
@@ -267,33 +338,230 @@ class _ReportCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.xs,
-        ),
-        leading: CircleAvatar(
-          backgroundColor: colorScheme.primaryContainer,
-          foregroundColor: colorScheme.onPrimaryContainer,
-          child: Icon(icon),
-        ),
-        title: Text(
-          title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
-        trailing: trailing,
+    return Expanded(
+      child: GestureDetector(
         onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? colorScheme.onSurface
+                : colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected
+                  ? colorScheme.onSurface
+                  : colorScheme.outlineVariant,
+            ),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: selected ? colorScheme.surface : colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _YearlyBarChartCard extends StatelessWidget {
+  const _YearlyBarChartCard({
+    required this.monthlyTotals,
+    required this.accentColor,
+  });
+
+  final List<int> monthlyTotals;
+  final Color accentColor;
+
+  static const _months = [
+    'J',
+    'F',
+    'M',
+    'A',
+    'M',
+    'J',
+    'J',
+    'A',
+    'S',
+    'O',
+    'N',
+    'D',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final maxVal = monthlyTotals.reduce((a, b) => a > b ? a : b);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Monthly totals',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              height: 140,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < 12; i++) ...[
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Flexible(
+                            child: FractionallySizedBox(
+                              heightFactor: maxVal > 0
+                                  ? (monthlyTotals[i] / maxVal).clamp(0.05, 1.0)
+                                  : 0.05,
+                              child: Container(
+                                width: 14,
+                                decoration: BoxDecoration(
+                                  color: monthlyTotals[i] > 0
+                                      ? accentColor
+                                      : colorScheme.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _months[i],
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryBreakdownRow extends StatelessWidget {
+  const _CategoryBreakdownRow({
+    required this.ledger,
+    required this.amountMinor,
+    required this.totalSpentMinor,
+    required this.currencyCode,
+    required this.onTap,
+  });
+
+  final Ledger? ledger;
+  final int amountMinor;
+  final int totalSpentMinor;
+  final String currencyCode;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final name = ledger?.name ?? 'Other';
+    final emoji = LedgerIconCatalog.emojiFor(ledger?.icon ?? 'category');
+    final accent = ledger != null ? Color(ledger!.color) : colorScheme.primary;
+    final pct = totalSpentMinor > 0
+        ? ((amountMinor / totalSpentMinor) * 100).round()
+        : 0;
+    final ratio = totalSpentMinor > 0
+        ? (amountMinor / totalSpentMinor).clamp(0.0, 1.0)
+        : 0.0;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.smAll,
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Container(
+              width: 3,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(emoji, style: const TextStyle(fontSize: 20)),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _formatMoney(amountMinor, currencyCode),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: ratio,
+                            minHeight: 5,
+                            backgroundColor:
+                                colorScheme.surfaceContainerHighest,
+                            valueColor: AlwaysStoppedAnimation<Color>(accent),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        '$pct%',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

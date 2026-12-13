@@ -38,4 +38,36 @@ abstract final class LedgerIconCatalog {
   ];
 
   static IconData resolve(String key) => icons[key] ?? Icons.folder_outlined;
+
+  static const Map<String, String> emojis = {
+    'folder': '📁',
+    'restaurant': '🍔',
+    'coffee': '☕',
+    'shopping_cart': '🛒',
+    'shopping_bag': '🛍️',
+    'directions_car': '🚕',
+    'bolt': '⚡',
+    'medical_services': '💊',
+    'work': '💼',
+    'storefront': '🏪',
+    'add_circle_outline': '✨',
+    'home': '🏠',
+    'flight': '✈️',
+    'school': '🎓',
+    'pets': '🐾',
+    'fitness_center': '🏋️',
+    'savings': '💰',
+    'account_balance': '🏦',
+    'category': '🧾',
+  };
+
+  static String emojiFor(String key) {
+    final mapped = emojis[key];
+    if (mapped != null) return mapped;
+    final trimmed = key.trim();
+    if (trimmed.isNotEmpty && !RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(trimmed)) {
+      return trimmed;
+    }
+    return '✨';
+  }
 }

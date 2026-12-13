@@ -356,6 +356,11 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                                     minorUnits: tx.amountMinor,
                                     currencyCode: tx.currencyCode,
                                     kind: kind,
+                                    emoji: ledger != null
+                                        ? LedgerIconCatalog.emojiFor(
+                                            ledger.icon,
+                                          )
+                                        : null,
                                     icon: ledger != null
                                         ? LedgerIconCatalog.resolve(ledger.icon)
                                         : null,

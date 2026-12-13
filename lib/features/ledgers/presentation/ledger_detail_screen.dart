@@ -153,9 +153,7 @@ class _LedgerDetailScreenState extends ConsumerState<LedgerDetailScreen> {
                         ),
                       ] else ...[
                         FinancialSummaryCard(
-                          title: isIncome
-                              ? 'Total Rolled-Up Income'
-                              : 'Total Rolled-Up Spending',
+                          title: isIncome ? 'Total Income' : 'Total Spent',
                           minorUnits: data.rolledUpTotalMinor,
                           currencyCode: currencyCode,
                           tone: isIncome
@@ -163,7 +161,7 @@ class _LedgerDetailScreenState extends ConsumerState<LedgerDetailScreen> {
                               : AmountTone.expense,
                           subtitle: data.directSubLedgers.isEmpty
                               ? null
-                              : 'Includes ${data.directSubLedgers.length} sub-ledgers',
+                              : 'Includes ${data.directSubLedgers.length} sub-categories',
                           trailing: !isIncome
                               ? TextButton(
                                   onPressed: () => context.push(
@@ -180,7 +178,7 @@ class _LedgerDetailScreenState extends ConsumerState<LedgerDetailScreen> {
                           if (ledger.allowChildren && !ledger.isArchived) ...[
                             Expanded(
                               child: AppSecondaryButton(
-                                label: 'Add Sub-Ledger',
+                                label: 'Add Sub-Category',
                                 icon: Icons.create_new_folder_outlined,
                                 onPressed: () => context.push(
                                   '/ledgers/new-sub/${ledger.id}',
@@ -191,10 +189,13 @@ class _LedgerDetailScreenState extends ConsumerState<LedgerDetailScreen> {
                           ],
                           Expanded(
                             child: AppPrimaryButton(
-                              label: 'Add Transaction',
+                              label: isIncome ? 'Add Income' : 'Add Expense',
                               icon: Icons.add_rounded,
                               onPressed: () => QuickEntrySheet.show(
                                 context,
+                                initialType: isIncome
+                                    ? TransactionType.income
+                                    : TransactionType.expense,
                                 initialLedgerId: ledger.id,
                               ),
                             ),
@@ -293,6 +294,9 @@ class _LedgerDetailScreenState extends ConsumerState<LedgerDetailScreen> {
                                         minorUnits: tx.amountMinor,
                                         currencyCode: tx.currencyCode,
                                         kind: kind,
+                                        emoji: LedgerIconCatalog.emojiFor(
+                                          (txLedger ?? ledger).icon,
+                                        ),
                                         onTap: () =>
                                             context.push('/activity/${tx.id}'),
                                       );

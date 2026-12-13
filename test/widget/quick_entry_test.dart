@@ -158,7 +158,7 @@ void main() {
         await tester.pumpWidget(buildApp());
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Add'));
+        await tester.tap(find.text('Tap'));
         await tester.pumpAndSettle();
         expect(find.byType(QuickEntrySheet), findsOneWidget);
 
@@ -184,10 +184,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(QuickEntrySheet), findsOneWidget);
-        expect(
-          find.text('Transaction saved. Ready for next entry.'),
-          findsOneWidget,
-        );
+        expect(find.text('Saved!'), findsOneWidget);
 
         // Switch to Income, enter 500, select Salary, and Save
         await tester.tap(find.text('Income'));
@@ -201,14 +198,16 @@ void main() {
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
 
-        expect(find.byType(QuickEntrySheet), findsNothing);
         expect(find.text('Transaction saved'), findsOneWidget);
 
         final allTx = await transactions.getAll();
         expect(allTx.length, 2);
 
         // Balance: 1000.00 - 125.50 + 500.00 = 1374.50
-        expect(find.text('₹1,374.50'), findsOneWidget);
+        await tester.tap(find.text('History'));
+        await tester.pumpAndSettle();
+        expect(find.text('-₹125.50'), findsOneWidget);
+        expect(find.text('+₹500.00'), findsOneWidget);
       },
     );
 
@@ -218,7 +217,7 @@ void main() {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Add'));
+      await tester.tap(find.text('Tap'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('5'));
@@ -250,7 +249,7 @@ void main() {
         await tester.pumpWidget(buildApp());
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Add'));
+        await tester.tap(find.text('Tap'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('4'));
@@ -277,7 +276,7 @@ void main() {
         await tester.pumpWidget(buildApp());
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Add'));
+        await tester.tap(find.text('Tap'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('7'));
@@ -293,7 +292,7 @@ void main() {
         expect(find.byType(QuickEntrySheet), findsNothing);
 
         // Reopen -> draft ₹75.00 is restored
-        await tester.tap(find.text('Add'));
+        await tester.tap(find.text('Tap'));
         await tester.pumpAndSettle();
         expect(find.text('₹75.00'), findsOneWidget);
       },
