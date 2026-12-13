@@ -126,6 +126,29 @@ import WidgetKit
         Self.initialDeepLink = nil
         result(link)
 
+      case "openShortcutsApp":
+        DispatchQueue.main.async {
+          if let url = URL(string: "shortcuts://"),
+             UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url, options: [:]) { ok in
+              result(ok)
+            }
+          } else {
+            result(false)
+          }
+        }
+
+      case "openSystemSettings":
+        DispatchQueue.main.async {
+          if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url, options: [:]) { ok in
+              result(ok)
+            }
+          } else {
+            result(false)
+          }
+        }
+
       default:
         result(FlutterMethodNotImplemented)
       }

@@ -459,7 +459,10 @@ void main() {
     'global DB kill switch blocks app when isAppEnabled is false and unblocks on Retry when true',
     (tester) async {
       final store = _InMemorySecureStore();
-      final biometrics = _FakeBiometricAdapter(available: false, succeed: false);
+      final biometrics = _FakeBiometricAdapter(
+        available: false,
+        succeed: false,
+      );
       var appEnabled = false;
 
       final mockClient = MockClient((request) async {

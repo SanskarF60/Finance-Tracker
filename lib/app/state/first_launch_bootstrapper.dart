@@ -7,8 +7,7 @@ import 'package:uuid/uuid.dart';
 /// Idempotent first-launch bootstrapper creating the initial finance book,
 /// default Cash account, and default expense/income ledgers.
 class FirstLaunchBootstrapper {
-  const FirstLaunchBootstrapper(this._ref, {Uuid uuid = const Uuid()})
-    : _uuid = uuid;
+  FirstLaunchBootstrapper(this._ref, {Uuid uuid = const Uuid()}) : _uuid = uuid;
 
   final Ref _ref;
   final Uuid _uuid;
@@ -37,9 +36,15 @@ class FirstLaunchBootstrapper {
   ///
   /// Safe to call repeatedly: if at least one [FinanceBook] already exists,
   /// this method returns immediately without creating duplicates.
-  Future<void> ensureInitialized({
-    String currencyCode = defaultCurrencyCode,
-  }) async {
+  Future<void>? _inFlight;
+
+  Future<void> ensureInitialized({String currencyCode = defaultCurrencyCode}) {
+    return _inFlight ??= _runInitialize(currencyCode).whenComplete(() {
+      _inFlight = null;
+    });
+  }
+
+  Future<void> _runInitialize(String currencyCode) async {
     final notifier = _ref.read(financeStateProvider.notifier);
     final current = await _ref.read(financeStateProvider.future);
 
@@ -57,16 +62,6 @@ class FirstLaunchBootstrapper {
       updatedAt: now,
     );
     await notifier.saveBook(book);
-
-    final cashAccount = Account(
-      id: _uuid.v4(),
-      name: 'Cash',
-      type: AccountType.cash,
-      openingBalanceMinor: 0,
-      currencyCode: book.currencyCode,
-      openingDate: now,
-    );
-    await notifier.saveAccount(cashAccount);
 
     var sortOrder = 0;
     for (final spec in _defaultExpenseLedgers) {

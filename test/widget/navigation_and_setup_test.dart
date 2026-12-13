@@ -72,9 +72,7 @@ void main() {
 
       expect(books.length, 1);
       expect(books.first.currencyCode, 'INR');
-      expect(accounts.length, 1);
-      expect(accounts.first.name, 'Cash');
-      expect(accounts.first.type, AccountType.cash);
+      expect(accounts, isEmpty);
       expect(ledgers.where((l) => l.type == LedgerType.expense), isNotEmpty);
       expect(ledgers.where((l) => l.type == LedgerType.income), isNotEmpty);
 
@@ -126,7 +124,7 @@ void main() {
     await bootstrapper.ensureInitialized(currencyCode: 'USD');
 
     expect((await env.books.getAll()).length, 1);
-    expect((await env.accounts.getAll()).length, 1);
+    expect(await env.accounts.getAll(), isEmpty);
     expect((await env.books.getAll()).first.currencyCode, 'INR');
   });
 

@@ -8,6 +8,7 @@ import 'package:my_expense_book/app/state/finance_providers.dart';
 import 'package:my_expense_book/app/theme/app_tokens.dart';
 import 'package:my_expense_book/app/theme/theme_provider.dart';
 import 'package:my_expense_book/core/widgets/widgets.dart';
+import 'package:my_expense_book/data/local/ios_quick_access_service.dart';
 import 'package:my_expense_book/domain/entities/entities.dart';
 import 'package:my_expense_book/domain/value_objects/domain_enums.dart';
 import 'package:my_expense_book/features/accounting/presentation/advanced_accounting_sheet.dart';
@@ -869,14 +870,113 @@ class SettingsScreen extends ConsumerWidget {
           Card(
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
-            child: ListTile(
-              leading: const Icon(Icons.touch_app_outlined),
-              title: const Text('iPhone Back Tap & Siri Shortcuts'),
-              subtitle: const Text(
-                'Assign Add Expense or Add Income to Back Tap in iOS Settings',
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => _showBackTapInstructions(context),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.bolt_rounded),
+                  title: const Text('Open iOS Shortcuts App'),
+                  subtitle: const Text(
+                    'Set up Add Expense & Add Income Siri or Back Tap shortcuts',
+                  ),
+                  trailing: const Icon(Icons.open_in_new_rounded),
+                  onTap: () async {
+                    final ok =
+                        await PlatformQuickAccessAdapter.openShortcutsApp();
+                    if (!ok && context.mounted) {
+                      await _showBackTapInstructions(context);
+                    }
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.touch_app_outlined),
+                  title: const Text('iPhone Back Tap & Siri Shortcuts'),
+                  subtitle: const Text(
+                    'Assign Add Expense or Add Income to Back Tap in iOS Settings',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _showBackTapInstructions(context),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.add_to_home_screen_rounded),
+                  title: const Text('Pin "Add Expense" Shortcut (Android)'),
+                  subtitle: const Text(
+                    'Add a one-tap Add Expense icon to your Home Screen',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    final ok =
+                        await PlatformQuickAccessAdapter.pinAndroidShortcut(
+                          'expense',
+                        );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context)
+                      ..clearSnackBars()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            ok
+                                ? 'Add Expense shortcut requested.'
+                                : 'Pinning shortcuts is supported on Android devices.',
+                          ),
+                        ),
+                      );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.add_to_home_screen_rounded),
+                  title: const Text('Pin "Add Income" Shortcut (Android)'),
+                  subtitle: const Text(
+                    'Add a one-tap Add Income icon to your Home Screen',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    final ok =
+                        await PlatformQuickAccessAdapter.pinAndroidShortcut(
+                          'income',
+                        );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context)
+                      ..clearSnackBars()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            ok
+                                ? 'Add Income shortcut requested.'
+                                : 'Pinning shortcuts is supported on Android devices.',
+                          ),
+                        ),
+                      );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.widgets_outlined),
+                  title: const Text('Pin Quick Expense Widget (Android)'),
+                  subtitle: const Text(
+                    'Place the Quick Expense widget on your Home Screen',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    final ok =
+                        await PlatformQuickAccessAdapter.pinAndroidWidget();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context)
+                      ..clearSnackBars()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            ok
+                                ? 'Quick Expense widget pin requested.'
+                                : 'Pinning widgets is supported on Android 8+ devices.',
+                          ),
+                        ),
+                      );
+                  },
+                ),
+              ],
             ),
           ),
 

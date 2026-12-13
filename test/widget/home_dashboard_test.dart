@@ -152,7 +152,7 @@ void main() {
       // Quick add expense via Home action
       await tester.drag(find.byType(ListView), const Offset(0, 1200));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Add Expense'));
+      await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
       expect(find.byType(QuickEntrySheet), findsOneWidget);
 

@@ -130,29 +130,53 @@ class _KeypadButton extends StatelessWidget {
           : token == '.'
           ? 'Decimal point'
           : 'Digit $token',
-      child: Material(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: AppRadius.mdAll,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          onLongPress: onLongPress,
+      child: Container(
+        decoration: BoxDecoration(
           borderRadius: AppRadius.mdAll,
-          child: SizedBox(
-            height: height,
-            child: Center(
-              child: isBackspace
-                  ? Icon(
-                      Icons.backspace_outlined,
-                      size: AppIconSizes.md,
-                      color: colorScheme.onSurface,
-                    )
-                  : Text(
-                      token,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              colorScheme.surfaceContainerHigh,
+              colorScheme.surfaceContainerLow,
+            ],
+          ),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+            width: 0.8,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.16),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: AppRadius.mdAll,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            onLongPress: onLongPress,
+            borderRadius: AppRadius.mdAll,
+            child: SizedBox(
+              height: height,
+              child: Center(
+                child: isBackspace
+                    ? Icon(
+                        Icons.backspace_outlined,
+                        size: AppIconSizes.md,
+                        color: colorScheme.onSurface,
+                      )
+                    : Text(
+                        token,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
+              ),
             ),
           ),
         ),

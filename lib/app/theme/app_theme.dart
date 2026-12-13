@@ -48,16 +48,25 @@ abstract final class AppTheme {
         foregroundColor: colorScheme.onSurface,
       ),
       cardTheme: CardThemeData(
-        elevation: 0,
+        elevation: 4,
+        shadowColor: Colors.black.withValues(alpha: 0.25),
+        surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         color: colorScheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.lgAll,
           side: BorderSide(
-            color: colorScheme.outlineVariant,
+            color: colorScheme.outlineVariant.withValues(alpha: 0.8),
             width: AppBorders.thin,
           ),
         ),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        },
       ),
       dividerTheme: DividerThemeData(
         color: colorScheme.outlineVariant,

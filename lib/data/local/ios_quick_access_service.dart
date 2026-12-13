@@ -105,6 +105,42 @@ class PlatformQuickAccessAdapter implements QuickAccessPlatformAdapter {
   PlatformQuickAccessAdapter();
 
   static const _channel = MethodChannel('com.myexpensebook.app/quick_access');
+
+  static Future<bool> openShortcutsApp() async {
+    try {
+      return (await _channel.invokeMethod<bool>('openShortcutsApp')) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> openSystemSettings() async {
+    try {
+      return (await _channel.invokeMethod<bool>('openSystemSettings')) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> pinAndroidShortcut(String type) async {
+    try {
+      return (await _channel.invokeMethod<bool>('pinShortcut', {
+            'type': type,
+          })) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> pinAndroidWidget() async {
+    try {
+      return (await _channel.invokeMethod<bool>('pinWidget')) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   final StreamController<String> _deepLinkController =
       StreamController<String>.broadcast();
   bool _handlerRegistered = false;

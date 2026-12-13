@@ -173,7 +173,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                         () => _filters = _filters.copyWith(query: val),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.md),
                     AppSegmentedSelector<ActivityTypeFilter>(
                       options: const [
                         AppSegmentOption(
@@ -198,7 +198,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                         () => _filters = _filters.copyWith(typeFilter: next),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
+                    const SizedBox(height: AppSpacing.md),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(

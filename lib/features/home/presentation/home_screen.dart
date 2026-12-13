@@ -273,34 +273,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 hideAmounts: hideAmounts,
                 subtitle: 'Period income minus expenses (excludes transfers)',
               ),
-              const SizedBox(height: AppSpacing.lg),
-
-              // 3. Quick Add Actions
-              Row(
-                children: [
-                  Expanded(
-                    child: AppPrimaryButton(
-                      label: 'Add Expense',
-                      icon: Icons.remove_circle_outline_rounded,
-                      onPressed: () => QuickEntrySheet.show(
-                        context,
-                        initialType: TransactionType.expense,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: AppSecondaryButton(
-                      label: 'Add Income',
-                      icon: Icons.add_circle_outline_rounded,
-                      onPressed: () => QuickEntrySheet.show(
-                        context,
-                        initialType: TransactionType.income,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
               const SizedBox(height: AppSpacing.xl),
 
               // 4. Budget Overview
@@ -603,56 +575,87 @@ class _TotalBalanceCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Total Account Balance',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.lgAll,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colorScheme.surfaceContainerHigh,
+            colorScheme.surfaceContainer,
+          ],
+        ),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.8),
+          width: AppBorders.thin,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.22),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+          BoxShadow(
+            color: colorScheme.primary.withValues(alpha: 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: AppRadius.lgAll,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Total Account Balance',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: AppIconSizes.md,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                if (hideAmounts)
+                  Text(
+                    '••••••',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+                else
+                  AmountDisplay(
+                    minorUnits: totalBalanceMinor,
+                    currencyCode: currencyCode,
+                    tone: totalBalanceMinor < 0
+                        ? AmountTone.expense
+                        : AmountTone.neutral,
+                    size: AmountSize.hero,
                   ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: AppIconSizes.md,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              if (hideAmounts)
+                const SizedBox(height: AppSpacing.xs),
                 Text(
-                  '••••••',
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                  'Across $accountCount active ${accountCount == 1 ? 'account' : 'accounts'}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
                   ),
-                )
-              else
-                AmountDisplay(
-                  minorUnits: totalBalanceMinor,
-                  currencyCode: currencyCode,
-                  tone: totalBalanceMinor < 0
-                      ? AmountTone.expense
-                      : AmountTone.neutral,
-                  size: AmountSize.hero,
                 ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Across $accountCount active ${accountCount == 1 ? 'account' : 'accounts'}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

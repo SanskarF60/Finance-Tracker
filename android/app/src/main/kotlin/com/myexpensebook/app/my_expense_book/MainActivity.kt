@@ -3,9 +3,12 @@ package com.myexpensebook.app.my_expense_book
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
@@ -14,6 +17,9 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -97,6 +103,46 @@ class MainActivity : FlutterFragmentActivity() {
                     val pending = initialDeepLink
                     initialDeepLink = null
                     result.success(pending)
+                }
+
+                "pinShortcut" -> {
+                    val type = call.argument<String>("type") ?: "expense"
+                    if (!ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    val isIncome = type == "income"
+                    val id = if (isIncome) "pin_add_income" else "pin_add_expense"
+                    val label = if (isIncome) "Add Income" else "Add Expense"
+                    val uri = Uri.parse(
+                        if (isIncome) {
+                            "myexpensebook://app/quick-add?type=income"
+                        } else {
+                            "myexpensebook://app/quick-add?type=expense"
+                        },
+                    )
+                    val shortcutIntent = Intent(Intent.ACTION_VIEW, uri, this, MainActivity::class.java)
+                    val shortcut = ShortcutInfoCompat.Builder(this, id)
+                        .setShortLabel(label)
+                        .setLongLabel(label)
+                        .setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher))
+                        .setIntent(shortcutIntent)
+                        .build()
+                    val ok = ShortcutManagerCompat.requestPinShortcut(this, shortcut, null)
+                    result.success(ok)
+                }
+
+                "pinWidget" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        val manager = AppWidgetManager.getInstance(this)
+                        if (manager.isRequestPinAppWidgetSupported) {
+                            val provider = ComponentName(this, QuickExpenseWidgetProvider::class.java)
+                            val ok = manager.requestPinAppWidget(provider, null, null)
+                            result.success(ok)
+                            return@setMethodCallHandler
+                        }
+                    }
+                    result.success(false)
                 }
 
                 else -> result.notImplemented()

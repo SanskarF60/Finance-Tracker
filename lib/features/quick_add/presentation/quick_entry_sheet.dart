@@ -669,12 +669,36 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                                   horizontal: AppSpacing.lg,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: colorScheme.surfaceContainerLow,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      colorScheme.surfaceContainerHigh,
+                                      colorScheme.surfaceContainer,
+                                    ],
+                                  ),
                                   borderRadius: AppRadius.lgAll,
                                   border: Border.all(
-                                    color: colorScheme.outlineVariant,
+                                    color: colorScheme.outlineVariant
+                                        .withValues(alpha: 0.8),
                                     width: AppBorders.thin,
                                   ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.22,
+                                      ),
+                                      blurRadius: 14,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                    BoxShadow(
+                                      color: colorScheme.primary.withValues(
+                                        alpha: 0.08,
+                                      ),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
                                 ),
                                 child: Center(
                                   child: AmountDisplay(
