@@ -75,7 +75,7 @@ class _MyExpenseBookAppState extends ConsumerState<MyExpenseBookApp>
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
-      title: 'My Expense Book',
+      title: 'My Expen\$e Book',
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
       theme: AppTheme.light,

@@ -95,10 +95,18 @@ class FirstLaunchBootstrapper {
       );
     }
 
+    final granted = await _ref
+        .read(localNotificationServiceProvider)
+        .requestPermission();
+
     await notifier.saveSettings(
       current.settings.copyWith(
         activeBookId: book.id,
         defaultCurrencyCode: book.currencyCode,
+        dailyReminderEnabled: granted,
+        recurringReminderEnabled: granted,
+        budgetAlertsEnabled: granted,
+        backupReminderEnabled: granted,
         updatedAt: now,
       ),
     );

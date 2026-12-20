@@ -40,7 +40,7 @@ class LaunchScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
-                  'My Expense Book',
+                  'My Expen\$e Book',
                   style: theme.textTheme.headlineSmall,
                   textAlign: TextAlign.center,
                 ),

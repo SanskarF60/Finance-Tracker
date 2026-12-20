@@ -54,7 +54,7 @@ abstract final class AppTheme {
       textTheme: AppTypography.textTheme(baseTheme.textTheme),
       extensions: [semanticColors],
       appBarTheme: AppBarTheme(
-        centerTitle: false,
+        centerTitle: true,
         elevation: 0,
         scrolledUnderElevation: 1,
         backgroundColor: colorScheme.surface,

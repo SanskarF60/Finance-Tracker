@@ -1026,7 +1026,7 @@ class SettingsScreen extends ConsumerWidget {
             margin: EdgeInsets.zero,
             child: ListTile(
               leading: Icon(Icons.privacy_tip_outlined),
-              title: Text('My Expense Book v1.0.0'),
+              title: Text('My Expen\$e Book v1.0.0'),
               subtitle: Text(
                 '100% offline-first local storage. No telemetry, no cloud sync, '
                 'and no automatic uploads.',

@@ -47,3 +47,7 @@ backend/node_modules/
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Android release signing
+android/key.properties
+*.jks

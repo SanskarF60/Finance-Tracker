@@ -592,7 +592,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                       AppSpacing.sm,
                       AppSpacing.xs,
                       AppSpacing.sm,
-                      AppSpacing.xs,
+                      AppSpacing.md,
                     ),
                     child: Row(
                       children: [
@@ -605,7 +605,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                           child: Text(
                             titleText,
                             textAlign: TextAlign.center,
-                            style: theme.textTheme.titleMedium?.copyWith(
+                            style: theme.textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),

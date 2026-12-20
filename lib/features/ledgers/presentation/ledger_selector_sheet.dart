@@ -45,7 +45,7 @@ class LedgerSelectorSheet extends ConsumerStatefulWidget {
   /// `null` if dismissed.
   static Future<Ledger?> show(
     BuildContext context, {
-    String title = 'Select Ledger',
+    String title = 'Select Category',
     LedgerType? typeFilter,
     String? selectedLedgerId,
   }) async {
@@ -70,7 +70,7 @@ class LedgerSelectorSheet extends ConsumerStatefulWidget {
   }) {
     return AppBottomSheet.show<LedgerSelectionResult>(
       context,
-      title: 'Select Parent Ledger',
+      title: 'Select Parent Category',
       child: LedgerSelectorSheet(
         typeFilter: typeFilter,
         excludedIds: excludedIds,
@@ -128,142 +128,165 @@ class _LedgerSelectorSheetState extends ConsumerState<LedgerSelectorSheet> {
       query: _query,
     ).where((node) => _isSelectable(node.ledger)).toList();
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppTextField(
-          controller: _searchController,
-          hint: 'Search categories...',
-          prefixIcon: const Icon(Icons.search_rounded),
-          onChanged: (value) => setState(() => _query = value),
-        ),
-        if (widget.allowNone) ...[
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.65,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppTextField(
+            controller: _searchController,
+            hint: 'Search categories...',
+            prefixIcon: const Icon(Icons.search_rounded),
+            onChanged: (value) => setState(() => _query = value),
+          ),
           const SizedBox(height: AppSpacing.sm),
-          ListTile(
-            leading: const Icon(Icons.layers_clear_outlined),
-            title: const Text('None (Top-Level Category)'),
-            trailing: widget.selectedLedgerId == null
-                ? Icon(
-                    Icons.check_rounded,
-                    color: Theme.of(context).colorScheme.primary,
-                  )
-                : null,
-            onTap: () =>
-                Navigator.of(context).pop(const LedgerSelectionResult.none()),
-          ),
-          const Divider(),
-        ],
-        if (_query.trim().isEmpty && recents.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.md),
-          Text('Recently Used', style: Theme.of(context).textTheme.labelLarge),
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: recents
-                .map(
-                  (ledger) => ActionChip(
-                    avatar: Text(
-                      LedgerIconCatalog.emojiFor(ledger.icon),
-                      style: const TextStyle(fontSize: 16),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.allowNone) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    ListTile(
+                      leading: const Icon(Icons.layers_clear_outlined),
+                      title: const Text('None (Top-Level Category)'),
+                      trailing: widget.selectedLedgerId == null
+                          ? Icon(
+                              Icons.check_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                            )
+                          : null,
+                      onTap: () => Navigator.of(
+                        context,
+                      ).pop(const LedgerSelectionResult.none()),
                     ),
-                    label: Text(ledger.name),
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).pop(LedgerSelectionResult.selected(ledger)),
-                  ),
-                )
-                .toList(),
+                    const Divider(),
+                  ],
+                  if (_query.trim().isEmpty && recents.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Recently Used',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: recents
+                          .map(
+                            (ledger) => ActionChip(
+                              avatar: Text(
+                                LedgerIconCatalog.emojiFor(ledger.icon),
+                                style: const TextStyle(fontSize: 16),
+                              ),
+                              label: Text(ledger.name),
+                              onPressed: () => Navigator.of(
+                                context,
+                              ).pop(LedgerSelectionResult.selected(ledger)),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    const Divider(),
+                  ],
+                  if (flatNodes.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                      child: AppEmptyState(
+                        icon: Icons.search_off_rounded,
+                        title: 'No Matching Categories',
+                        description:
+                            'Try a different search or create a new category.',
+                      ),
+                    )
+                  else
+                    ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: flatNodes.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 6),
+                      itemBuilder: (context, index) {
+                        final node = flatNodes[index];
+                        final ledger = node.ledger;
+                        final isSelected = ledger.id == widget.selectedLedgerId;
+
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? Color(ledger.color).withValues(alpha: 0.14)
+                                : const Color(0xFF1A1A1D),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isSelected
+                                  ? Color(ledger.color).withValues(alpha: 0.5)
+                                  : Colors.white.withValues(alpha: 0.06),
+                            ),
+                          ),
+                          child: ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            leading: Text(
+                              LedgerIconCatalog.emojiFor(ledger.icon),
+                              style: const TextStyle(fontSize: 24),
+                            ),
+                            title: Text(
+                              ledger.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: ledger.parentId != null
+                                ? Text(node.breadcrumb)
+                                : null,
+                            trailing: isSelected
+                                ? Icon(
+                                    Icons.check_circle_rounded,
+                                    color: Color(ledger.color),
+                                  )
+                                : null,
+                            onTap: () => Navigator.of(
+                              context,
+                            ).pop(LedgerSelectionResult.selected(ledger)),
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
-          const Divider(),
-        ],
-        if (flatNodes.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-            child: AppEmptyState(
-              icon: Icons.search_off_rounded,
-              title: 'No Matching Categories',
-              description: 'Try a different search or create a new category.',
-            ),
-          )
-        else
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: flatNodes.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 6),
-            itemBuilder: (context, index) {
-              final node = flatNodes[index];
-              final ledger = node.ledger;
-              final isSelected = ledger.id == widget.selectedLedgerId;
-
-              return Container(
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? Color(ledger.color).withValues(alpha: 0.14)
-                      : const Color(0xFF1A1A1D),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isSelected
-                        ? Color(ledger.color).withValues(alpha: 0.5)
-                        : Colors.white.withValues(alpha: 0.06),
-                  ),
                 ),
-                child: ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  leading: Text(
-                    LedgerIconCatalog.emojiFor(ledger.icon),
-                    style: const TextStyle(fontSize: 24),
-                  ),
-                  title: Text(
-                    ledger.name,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: ledger.parentId != null
-                      ? Text(node.breadcrumb)
-                      : null,
-                  trailing: isSelected
-                      ? Icon(
-                          Icons.check_circle_rounded,
-                          color: Color(ledger.color),
-                        )
-                      : null,
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pop(LedgerSelectionResult.selected(ledger)),
-                ),
-              );
-            },
-          ),
-        const SizedBox(height: AppSpacing.md),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
               ),
-              side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
-            ),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => LedgerFormScreen(
-                    initialType: widget.typeFilter ?? LedgerType.expense,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => LedgerFormScreen(
+                      initialType: widget.typeFilter ?? LedgerType.expense,
+                    ),
                   ),
-                ),
-              );
-            },
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add Category'),
+                );
+              },
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add Category'),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

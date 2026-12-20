@@ -361,7 +361,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'My Expense Book',
+                      'My Expen\$e Book',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),

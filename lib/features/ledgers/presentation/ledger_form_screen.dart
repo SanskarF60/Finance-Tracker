@@ -108,7 +108,7 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
   Future<void> _submit(FinanceState state, Ledger? existing) async {
     final name = _nameController.text.trim();
     setState(() {
-      _nameError = name.isEmpty ? 'Ledger name is required.' : null;
+      _nameError = name.isEmpty ? 'Category name is required.' : null;
       _formError = null;
     });
     if (_nameError != null) return;
@@ -118,7 +118,7 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
         state.ledgerTree.childrenOf(existing.id).isNotEmpty) {
       setState(() {
         _formError =
-            'Cannot disable sub-ledgers while child sub-ledgers exist.';
+            'Cannot disable sub-categories while child sub-categories exist.';
       });
       return;
     }
@@ -179,10 +179,10 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
     final nextArchived = !existing.isArchived;
     final confirmed = await AppConfirmationDialog.show(
       context,
-      title: nextArchived ? 'Archive Ledger?' : 'Restore Ledger?',
+      title: nextArchived ? 'Archive Category?' : 'Restore Category?',
       message: nextArchived
-          ? 'Archived ledgers are hidden from active selectors.'
-          : 'This ledger will be active again.',
+          ? 'Archived categories are hidden from active selectors.'
+          : 'This category will be active again.',
       confirmLabel: nextArchived ? 'Archive' : 'Restore',
     );
     if (!confirmed || !mounted) return;
@@ -214,9 +214,9 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Cannot Delete Ledger'),
+          title: const Text('Cannot Delete Category'),
           content: const Text(
-            'This ledger has sub-ledgers or financial history. Archive it instead to preserve records.',
+            'This category has sub-categories or financial history. Archive it instead to preserve records.',
           ),
           actions: [
             TextButton(
@@ -231,7 +231,7 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
 
     final confirmed = await AppConfirmationDialog.show(
       context,
-      title: 'Delete Ledger?',
+      title: 'Delete Category?',
       message: 'Permanently delete "${existing.name}"?',
       confirmLabel: 'Delete',
       isDestructive: true,
@@ -259,9 +259,9 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (error, _) => Scaffold(
-        appBar: AppBar(title: const Text('Ledger')),
+        appBar: AppBar(title: const Text('Category')),
         body: AppErrorState(
-          title: 'Error Loading Ledger',
+          title: 'Error Loading Category',
           message: error.toString(),
           onRetry: () => ref.read(financeStateProvider.notifier).retry(),
         ),
@@ -285,10 +285,10 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
               ];
 
         final title = isEditing
-            ? 'Edit Ledger'
-            : isSubLedgerMode
-            ? 'New Sub-Ledger'
-            : 'New Main Ledger';
+            ? 'Edit Category'
+            : (isSubLedgerMode || _parentId != null)
+            ? 'New Sub-Category'
+            : 'New Main Category';
 
         final hasChildren =
             isEditing && state.ledgerTree.childrenOf(existing.id).isNotEmpty;
@@ -300,8 +300,8 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
               if (isEditing) ...[
                 IconButton(
                   tooltip: existing.isArchived
-                      ? 'Restore Ledger'
-                      : 'Archive Ledger',
+                      ? 'Restore Category'
+                      : 'Archive Category',
                   onPressed: () => _toggleArchive(existing),
                   icon: Icon(
                     existing.isArchived
@@ -310,7 +310,7 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Delete Ledger',
+                  tooltip: 'Delete Category',
                   onPressed: () => _deleteLedger(state, existing),
                   icon: const Icon(Icons.delete_outline_rounded),
                 ),
@@ -339,7 +339,7 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
               ],
               AppTextField(
                 controller: _nameController,
-                label: 'Ledger Name',
+                label: 'Category Name',
                 hint: 'e.g. Groceries, Consulting',
                 errorText: _nameError,
                 enabled: !_isSaving,
@@ -365,7 +365,7 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
                 const SizedBox(height: AppSpacing.md),
               ],
               AppSelectorField(
-                label: 'Parent Ledger',
+                label: 'Parent Category',
                 valueText: parentLedger?.name ?? 'None (Top-Level)',
                 leadingIcon: Icons.account_tree_outlined,
                 enabled: !_isSaving && !hasChildren || !_isSaving,
@@ -374,9 +374,9 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
               const SizedBox(height: AppSpacing.md),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Allow Sub-Ledgers'),
+                title: const Text('Allow Sub-Categories'),
                 subtitle: const Text(
-                  'When disabled, child ledgers cannot be created under this ledger.',
+                  'When disabled, sub-categories cannot be created under this category.',
                 ),
                 value: _allowChildren,
                 onChanged: _isSaving
@@ -448,7 +448,7 @@ class _LedgerFormScreenState extends ConsumerState<LedgerFormScreen> {
               ),
               const SizedBox(height: AppSpacing.xl),
               AppPrimaryButton(
-                label: isEditing ? 'Update Ledger' : 'Create Ledger',
+                label: isEditing ? 'Update Category' : 'Create Category',
                 isFullWidth: true,
                 isLoading: _isSaving,
                 onPressed: () => _submit(state, existing),
