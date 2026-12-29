@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 /// Centralized color tokens for My Expense Book.
 abstract final class AppColors {
   /// Primary brand seed color (#6D28D9).
-  static const Color primary = Color(0xFF6D28D9);
+  static const Color primary = Color(0xFF3B82F6);
 
   // Light theme semantic financial colors
-  static const Color incomeLight = Color(0xFF15803D);
+  static const Color incomeLight = Color(0xFF2563EB);
   static const Color onIncomeLight = Color(0xFFFFFFFF);
-  static const Color incomeContainerLight = Color(0xFFDCFCE7);
+  static const Color incomeContainerLight = Color(0xFFDBEAFE);
 
   static const Color expenseLight = Color(0xFFDC2626);
   static const Color onExpenseLight = Color(0xFFFFFFFF);
@@ -22,9 +22,9 @@ abstract final class AppColors {
   static const Color transferContainerLight = Color(0xFFF1F5F9);
 
   // Dark theme semantic financial colors
-  static const Color incomeDark = Color(0xFF4ADE80);
+  static const Color incomeDark = Color(0xFF60A5FA);
   static const Color onIncomeDark = Color(0xFF052E16);
-  static const Color incomeContainerDark = Color(0xFF14532D);
+  static const Color incomeContainerDark = Color(0xFF1E3A8A);
 
   static const Color expenseDark = Color(0xFFF87171);
   static const Color onExpenseDark = Color(0xFF450A0A);

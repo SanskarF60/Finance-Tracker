@@ -124,6 +124,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           final ledgerMap = <String, Ledger>{
             for (final l in state.ledgers) l.id: l,
           };
+          for (final ledger in state.ledgers) {
+            if (ledger.parentId == null &&
+                !ledger.isArchived &&
+                ledger.type == LedgerType.expense) {
+              byLedgerMinor.putIfAbsent(ledger.id, () => 0);
+            }
+          }
+
           final sortedCategories = byLedgerMinor.entries.toList()
             ..sort((a, b) => b.value.compareTo(a.value));
 
@@ -271,49 +279,53 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ],
 
               const SizedBox(height: AppSpacing.lg),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'By category',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      if (sortedCategories.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.lg,
-                          ),
-                          child: Center(
-                            child: Text(
-                              'No expenses recorded for this $periodNoun yet.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        )
-                      else
-                        for (final entry in sortedCategories) ...[
-                          _CategoryBreakdownRow(
-                            ledger: ledgerMap[entry.key],
-                            amountMinor: entry.value,
-                            totalSpentMinor: spentMinor,
-                            currencyCode: currencyCode,
-                            onTap: () => context.push('/ledgers/${entry.key}'),
-                          ),
-                          if (entry != sortedCategories.last)
-                            const SizedBox(height: AppSpacing.md),
-                        ],
-                    ],
-                  ),
+              Text(
+                'By category',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
+              const SizedBox(height: AppSpacing.sm),
+              if (sortedCategories.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.lg,
+                  ),
+                  child: Center(
+                    child: Text(
+                      'No expenses recorded for this $periodNoun yet.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                for (final entry in sortedCategories) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 16,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF141418),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.06),
+                      ),
+                    ),
+                    child: _CategoryBreakdownRow(
+                      ledger: ledgerMap[entry.key],
+                      amountMinor: entry.value,
+                      totalSpentMinor: spentMinor,
+                      currencyCode: currencyCode,
+                      onTap: () => context.push('/ledgers/${entry.key}'),
+                    ),
+                  ),
+                  if (entry != sortedCategories.last)
+                    const SizedBox(height: 8),
+                ],
             ],
           );
         },
@@ -533,30 +545,32 @@ class _CategoryBreakdownRow extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: ratio,
-                            minHeight: 5,
-                            backgroundColor:
-                                colorScheme.surfaceContainerHighest,
-                            valueColor: AlwaysStoppedAnimation<Color>(accent),
+                  if (totalSpentMinor > 0) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: ratio,
+                              minHeight: 5,
+                              backgroundColor:
+                                  colorScheme.surfaceContainerHighest,
+                              valueColor: AlwaysStoppedAnimation<Color>(accent),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        '$pct%',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          '$pct%',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

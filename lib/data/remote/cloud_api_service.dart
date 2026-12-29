@@ -208,6 +208,30 @@ class CloudApiService {
     );
   }
 
+  Future<void> deleteAccount({
+    required String token,
+    String? baseUrlOverride,
+  }) async {
+    final uri = Uri.parse(
+      '${resolveBaseUrl(baseUrlOverride)}/api/auth/account',
+    );
+    final response = await _client
+        .delete(
+          uri,
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw CloudApiException(
+        'Failed to delete account (${response.statusCode}).',
+        statusCode: response.statusCode,
+      );
+    }
+  }
+
   Future<Map<String, dynamic>> _postJson(
     Uri uri,
     Map<String, dynamic> body, {

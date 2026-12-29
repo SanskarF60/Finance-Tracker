@@ -7,6 +7,7 @@ import 'package:my_expense_book/app/theme/app_tokens.dart';
 import 'package:my_expense_book/core/widgets/widgets.dart';
 import 'package:my_expense_book/domain/entities/entities.dart';
 import 'package:my_expense_book/domain/value_objects/domain_enums.dart';
+import 'package:my_expense_book/features/activity/presentation/activity_screen.dart';
 import 'package:my_expense_book/features/contacts/presentation/contact_form_sheet.dart';
 import 'package:my_expense_book/features/ledgers/presentation/ledger_icons.dart';
 import 'package:my_expense_book/features/ledgers/presentation/ledger_selector_sheet.dart';
@@ -136,7 +137,30 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       return;
     }
 
-    _type = widget.initialType ?? TransactionType.expense;
+    final lastTx = state.transactionIndex.byDateDesc
+        .where(
+          (t) =>
+              t.type == TransactionType.expense ||
+              t.type == TransactionType.income,
+        )
+        .firstOrNull;
+    if (widget.initialType == null && lastTx != null) {
+      _type = lastTx.type;
+      _ledgerId = lastTx.ledgerId;
+      _accountId = lastTx.accountId;
+      final account = state.accounts
+          .where((a) => a.id == lastTx.accountId)
+          .firstOrNull;
+      if (account != null) {
+        _paymentMethod = switch (account.type) {
+          AccountType.bank => _PaymentMethod.bank,
+          AccountType.card => _PaymentMethod.creditCard,
+          _ => _PaymentMethod.cash,
+        };
+      }
+    } else {
+      _type = widget.initialType ?? TransactionType.expense;
+    }
     _amountText = '0';
     _transactionDate = DateTime.now().toUtc();
     _accountId = QuickEntryHelpers.resolveDefaultAccountId(
@@ -581,77 +605,134 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                   : DateFormat.MMMd().format(_transactionDate.toLocal());
 
               final colorScheme = theme.colorScheme;
-              final titleText = _type == TransactionType.income
-                  ? 'Add Income'
-                  : 'Add Expense';
 
               return Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.sm,
-                      AppSpacing.xs,
-                      AppSpacing.sm,
-                      AppSpacing.md,
-                    ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Close',
-                          onPressed: _handleDismissAttempt,
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                        Expanded(
-                          child: Text(
-                            titleText,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Account Transfer',
-                          onPressed: _isSaving
-                              ? null
-                              : () {
-                                  final router = GoRouter.of(context);
-                                  setState(() => _allowImmediatePop = true);
-                                  Navigator.of(context).pop();
-                                  router.push('/transfer');
-                                },
-                          icon: const Icon(Icons.swap_horiz_rounded),
-                        ),
-                      ],
-                    ),
-                  ),
+                  if (Navigator.of(context).canPop())
+                    AppBar(
+                      primary: false,
+                      title: Text(
+                        _type == TransactionType.income
+                            ? 'Add Income'
+                            : 'Add Expense',
+                      ),
+                    )
+                  else
+                    const SizedBox(height: AppSpacing.md),
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg,
                     ),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: AppSegmentedSelector<TransactionType>(
-                        options: const [
-                          AppSegmentOption(
-                            value: TransactionType.expense,
-                            label: 'Expense',
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  for (final option in const [
+                                    (
+                                      type: TransactionType.expense,
+                                      label: 'Expense',
+                                      color: Color(0xFF9CA3AF),
+                                    ),
+                                    (
+                                      type: TransactionType.income,
+                                      label: 'Income',
+                                      color: Color(0xFF3B82F6),
+                                    ),
+                                  ])
+                                    Expanded(
+                                      child: InkWell(
+                                        onTap: () =>
+                                            _onTypeChanged(option.type, state),
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 10,
+                                          ),
+                                          child: Text(
+                                            option.label,
+                                            textAlign: TextAlign.center,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                                  fontWeight:
+                                                      _type == option.type
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
+                                                  color: _type == option.type
+                                                      ? option.color
+                                                      : Colors.white.withValues(
+                                                          alpha: 0.5,
+                                                        ),
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              SizedBox(
+                                height: 2.5,
+                                child: Stack(
+                                  children: [
+                                    Container(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.08,
+                                      ),
+                                    ),
+                                    AnimatedAlign(
+                                      duration: const Duration(
+                                        milliseconds: 220,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                      alignment:
+                                          _type == TransactionType.expense
+                                          ? Alignment.centerLeft
+                                          : Alignment.centerRight,
+                                      child: FractionallySizedBox(
+                                        widthFactor: 0.5,
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 220,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color:
+                                                _type == TransactionType.expense
+                                                ? const Color(0xFF9CA3AF)
+                                                : const Color(0xFF3B82F6),
+                                            borderRadius: BorderRadius.circular(
+                                              2,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          AppSegmentOption(
-                            value: TransactionType.income,
-                            label: 'Income',
-                          ),
-                        ],
-                        selected: _type,
-                        onChanged: (next) => _onTypeChanged(next, state),
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final isTall = constraints.maxHeight >= 300;
-                        final displayedLedgers = quickLedgers.take(4).toList();
+                        var displayedLedgers = quickLedgers.take(4).toList();
+                        if (_ledgerId != null &&
+                            displayedLedgers.every((l) => l.id != _ledgerId)) {
+                          final selected = state.ledgerTree.byId(_ledgerId!);
+                          if (selected != null) {
+                            displayedLedgers = [
+                              selected,
+                              ...displayedLedgers.take(3),
+                            ];
+                          }
+                        }
                         return SingleChildScrollView(
                           padding: EdgeInsets.fromLTRB(
                             AppSpacing.lg,
@@ -710,7 +791,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                                     currencyCode: currencyCode,
                                     tone: _type == TransactionType.income
                                         ? AmountTone.income
-                                        : AmountTone.expense,
+                                        : AmountTone.neutral,
                                     size: AmountSize.hero,
                                   ),
                                 ),
@@ -765,104 +846,144 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                               SizedBox(
                                 height: isTall ? AppSpacing.md : AppSpacing.xs,
                               ),
-                              Card(
-                                margin: EdgeInsets.zero,
-                                clipBehavior: Clip.antiAlias,
-                                child: IntrinsicHeight(
-                                  child: Row(
-                                    children: [
-                                      for (final method
-                                          in _PaymentMethod.values) ...[
-                                        if (method != _PaymentMethod.cash)
-                                          const VerticalDivider(width: 1),
-                                        Expanded(
-                                          child: InkWell(
-                                            onTap: _isSaving
-                                                ? null
-                                                : () => setState(() {
-                                                    _paymentMethod = method;
-                                                    _statusMessage = null;
-                                                  }),
-                                            child: Container(
-                                              color: _paymentMethod == method
-                                                  ? colorScheme.primaryContainer
-                                                        .withValues(alpha: 0.45)
-                                                  : null,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: AppSpacing.xs,
-                                                    vertical: AppSpacing.md,
-                                                  ),
-                                              child: Center(
-                                                child: Text(
-                                                  method.label,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: theme
-                                                      .textTheme
-                                                      .labelLarge
-                                                      ?.copyWith(
-                                                        fontWeight:
-                                                            _paymentMethod ==
-                                                                method
-                                                            ? FontWeight.w700
-                                                            : FontWeight.w500,
-                                                        color:
-                                                            _paymentMethod ==
-                                                                method
-                                                            ? colorScheme
-                                                                  .primary
-                                                            : null,
-                                                      ),
-                                                ),
+                              Row(
+                                children: [
+                                  PopupMenuButton<_PaymentMethod>(
+                                    enabled: !_isSaving,
+                                    initialValue: _paymentMethod,
+                                    onSelected: (method) => setState(() {
+                                      _paymentMethod = method;
+                                      _statusMessage = null;
+                                    }),
+                                    itemBuilder: (_) => _PaymentMethod.values
+                                        .map(
+                                          (m) =>
+                                              PopupMenuItem<_PaymentMethod>(
+                                                value: m,
+                                                child: Text(m.label),
                                               ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                      const VerticalDivider(width: 1),
-                                      Expanded(
-                                        child: InkWell(
-                                          onTap: _isSaving ? null : _pickDate,
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: AppSpacing.xs,
-                                              vertical: AppSpacing.md,
-                                            ),
-                                            child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                Icon(
-                                                  Icons.calendar_today_outlined,
-                                                  size: AppIconSizes.xs,
-                                                  color: colorScheme.primary,
-                                                ),
-                                                const SizedBox(width: 4),
-                                                Flexible(
-                                                  child: Text(
-                                                    dateLabel,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: theme
-                                                        .textTheme
-                                                        .labelLarge
-                                                        ?.copyWith(
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
+                                        )
+                                        .toList(),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
                                       ),
-                                    ],
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.06,
+                                        ),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons
+                                                .account_balance_wallet_outlined,
+                                            size: 15,
+                                            color: colorScheme.primary,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            _paymentMethod.label,
+                                            style: theme.textTheme.labelMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                          const SizedBox(width: 2),
+                                          const Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                            size: 16,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(20),
+                                    onTap: _isSaving ? null : _pickDate,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.06,
+                                        ),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.calendar_today_outlined,
+                                            size: 14,
+                                            color: colorScheme.primary,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            dateLabel,
+                                            style: theme.textTheme.labelMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                          const SizedBox(width: 2),
+                                          const Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                            size: 16,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(20),
+                                    onTap: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              const ActivityScreen(),
+                                        ),
+                                      );
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.06,
+                                        ),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.history_rounded,
+                                            size: 15,
+                                            color: colorScheme.primary,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            'History',
+                                            style: theme.textTheme.labelMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                               SizedBox(
                                 height: isTall ? AppSpacing.md : AppSpacing.xs,
@@ -907,14 +1028,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                       },
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.xs,
-                      AppSpacing.lg,
-                      AppSpacing.sm,
-                    ),
-                    child: NumericKeypad(
+                  if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.xs,
+                        AppSpacing.lg,
+                        AppSpacing.sm,
+                      ),
+                      child: NumericKeypad(
                       enabled: !_isSaving,
                       buttonHeight: MediaQuery.sizeOf(context).height >= 700
                           ? 54

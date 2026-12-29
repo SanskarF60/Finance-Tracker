@@ -27,24 +27,24 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   ];
 
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmController = TextEditingController();
+  final _usernameController = TextEditingController();
+  final _pinController = TextEditingController();
 
   String _selectedCurrency = FirstLaunchBootstrapper.defaultCurrencyCode;
-  bool _obscurePassword = true;
-  bool _obscureConfirm = true;
+  bool _obscurePin = true;
   bool _isSubmitting = false;
   String? _errorMessage;
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _confirmController.dispose();
+    _usernameController.dispose();
+    _pinController.dispose();
     super.dispose();
+  }
+
+  String _toEmail(String username) {
+    final clean = username.trim().toLowerCase();
+    return clean.contains('@') ? clean : '$clean@myexpensebook.app';
   }
 
   Future<void> _submit() async {
@@ -56,15 +56,16 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       _errorMessage = null;
     });
     try {
+      final username = _usernameController.text.trim();
       await ref
           .read(firstLaunchBootstrapperProvider)
           .ensureInitialized(currencyCode: _selectedCurrency);
       await ref
           .read(authStateProvider.notifier)
           .signUp(
-            name: _nameController.text,
-            email: _emailController.text,
-            password: _passwordController.text,
+            name: username,
+            email: _toEmail(username),
+            password: _pinController.text.trim(),
             primaryCurrency: _selectedCurrency,
           );
     } catch (e) {
@@ -85,181 +86,176 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer,
-                          borderRadius: AppRadius.lgAll,
-                        ),
-                        child: Icon(
-                          Icons.account_balance_wallet_rounded,
-                          size: 38,
-                          color: colorScheme.onPrimaryContainer,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      'Create Your Account',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Set up your profile once. You stay signed in until you choose to log out.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    TextFormField(
-                      controller: _nameController,
-                      enabled: !_isSubmitting,
-                      textInputAction: TextInputAction.next,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Full Name',
-                        prefixIcon: Icon(Icons.person_outline_rounded),
-                      ),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Please enter your name.'
-                          : null,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    TextFormField(
-                      controller: _emailController,
-                      enabled: !_isSubmitting,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Email Address',
-                        prefixIcon: Icon(Icons.email_outlined),
-                      ),
-                      validator: (v) {
-                        final trimmed = v?.trim() ?? '';
-                        if (trimmed.isEmpty ||
-                            !trimmed.contains('@') ||
-                            !trimmed.contains('.')) {
-                          return 'Please enter a valid email address.';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedCurrency,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Primary Currency',
-                        prefixIcon: Icon(Icons.currency_exchange_rounded),
-                      ),
-                      items: _currencies
-                          .map(
-                            (c) => DropdownMenuItem<String>(
-                              value: c.code,
-                              child: Text(c.label),
+        child: Stack(
+          children: [
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 72,
+                            height: 72,
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer,
+                              borderRadius: AppRadius.lgAll,
                             ),
-                          )
-                          .toList(),
-                      onChanged: _isSubmitting
-                          ? null
-                          : (val) {
-                              if (val != null) {
-                                setState(() => _selectedCurrency = val);
-                              }
-                            },
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    TextFormField(
-                      controller: _passwordController,
-                      enabled: !_isSubmitting,
-                      obscureText: _obscurePassword,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: 'Set Password',
-                        prefixIcon: const Icon(Icons.lock_outline_rounded),
-                        suffixIcon: IconButton(
-                          onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
-                          ),
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                            child: Icon(
+                              Icons.account_balance_wallet_rounded,
+                              size: 38,
+                              color: colorScheme.onPrimaryContainer,
+                            ),
                           ),
                         ),
-                      ),
-                      validator: (v) => (v == null || v.length < 6)
-                          ? 'Password must be at least 6 characters.'
-                          : null,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    TextFormField(
-                      controller: _confirmController,
-                      enabled: !_isSubmitting,
-                      obscureText: _obscureConfirm,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        labelText: 'Confirm Password',
-                        prefixIcon: const Icon(Icons.lock_reset_rounded),
-                        suffixIcon: IconButton(
-                          onPressed: () => setState(
-                            () => _obscureConfirm = !_obscureConfirm,
-                          ),
-                          icon: Icon(
-                            _obscureConfirm
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                        const SizedBox(height: AppSpacing.lg),
+                        Text(
+                          'Create Your Account',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
-                      validator: (v) => v != _passwordController.text
-                          ? 'Passwords do not match.'
-                          : null,
-                    ),
-                    if (_errorMessage != null) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        _errorMessage!,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.error,
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Set up your profile once. You stay signed in until you choose to log out.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.xl),
-                    AppPrimaryButton(
-                      label: 'Create Account',
-                      isLoading: _isSubmitting,
-                      onPressed: _isSubmitting ? null : _submit,
+                        const SizedBox(height: AppSpacing.xl),
+                        TextFormField(
+                          controller: _usernameController,
+                          enabled: !_isSubmitting,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Username',
+                            hintText: 'e.g. sanskar',
+                            prefixIcon: Icon(Icons.person_outline_rounded),
+                          ),
+                          validator: (v) {
+                            final trimmed = v?.trim() ?? '';
+                            if (trimmed.length < 3) {
+                              return 'Username must be at least 3 characters.';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        TextFormField(
+                          controller: _pinController,
+                          enabled: !_isSubmitting,
+                          obscureText: _obscurePin,
+                          keyboardType: TextInputType.number,
+                          maxLength: 6,
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _submit(),
+                          decoration: InputDecoration(
+                            labelText: 'PIN (4 or 6 digits)',
+                            counterText: '',
+                            prefixIcon: const Icon(Icons.pin_outlined),
+                            suffixIcon: IconButton(
+                              onPressed: () =>
+                                  setState(() => _obscurePin = !_obscurePin),
+                              icon: Icon(
+                                _obscurePin
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
+                          ),
+                          validator: (v) {
+                            final pin = v?.trim() ?? '';
+                            if (!RegExp(r'^(\d{4}|\d{6})$').hasMatch(pin)) {
+                              return 'Enter a 4 or 6 digit PIN.';
+                            }
+                            return null;
+                          },
+                        ),
+                        if (_errorMessage != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            _errorMessage!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.error,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.xl),
+                        AppPrimaryButton(
+                          label: 'Create Account',
+                          isLoading: _isSubmitting,
+                          onPressed: _isSubmitting ? null : _submit,
+                        ),
+                        if (widget.onSignInTap != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          TextButton(
+                            onPressed: _isSubmitting
+                                ? null
+                                : widget.onSignInTap,
+                            child: const Text(
+                              'Already have an account? Sign In',
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    if (widget.onSignInTap != null) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      TextButton(
-                        onPressed: _isSubmitting ? null : widget.onSignInTap,
-                        child: const Text('Already have an account? Sign In'),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+            Positioned(
+              top: 12,
+              right: 16,
+              child: PopupMenuButton<String>(
+                enabled: !_isSubmitting,
+                initialValue: _selectedCurrency,
+                onSelected: (val) => setState(() => _selectedCurrency = val),
+                itemBuilder: (_) => _currencies
+                    .map(
+                      (c) => PopupMenuItem<String>(
+                        value: c.code,
+                        child: Text(c.label),
+                      ),
+                    )
+                    .toList(),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.currency_exchange_rounded, size: 16),
+                      const SizedBox(width: 6),
+                      Text(
+                        _selectedCurrency,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(Icons.arrow_drop_down_rounded, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -285,23 +281,28 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
+  final _usernameController = TextEditingController();
+  final _pinController = TextEditingController();
+  bool _obscurePin = true;
   bool _isSubmitting = false;
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _emailController.text = widget.profile?.email ?? '';
+    _usernameController.text = widget.profile?.name ?? '';
   }
 
   @override
   void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
+    _usernameController.dispose();
+    _pinController.dispose();
     super.dispose();
+  }
+
+  String _toEmail(String username) {
+    final clean = username.trim().toLowerCase();
+    return clean.contains('@') ? clean : '$clean@myexpensebook.app';
   }
 
   Future<void> _loginWithPassword() async {
@@ -314,14 +315,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final ok = await ref
           .read(authStateProvider.notifier)
           .loginWithPassword(
-            email: _emailController.text,
-            password: _passwordController.text,
+            email: _toEmail(_usernameController.text),
+            password: _pinController.text.trim(),
           );
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
         if (!ok) {
-          _errorMessage = 'Incorrect email or password. Please try again.';
+          _errorMessage = 'Incorrect username or PIN. Please try again.';
         }
       });
     } catch (e) {
@@ -389,110 +390,117 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        borderRadius: AppRadius.lgAll,
-                      ),
-                      child: Icon(
-                        Icons.lock_open_rounded,
-                        size: 36,
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  Text(
-                    greeting,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Log in to continue to your books.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  TextField(
-                    controller: _emailController,
-                    enabled: !_isSubmitting,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Email Address',
-                      prefixIcon: Icon(Icons.email_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextField(
-                    controller: _passwordController,
-                    enabled: !_isSubmitting,
-                    obscureText: _obscurePassword,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _loginWithPassword(),
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline_rounded),
-                      suffixIcon: IconButton(
-                        onPressed: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
-                        ),
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+        child: Stack(
+          children: [
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            color: colorScheme.primaryContainer,
+                            borderRadius: AppRadius.lgAll,
+                          ),
+                          child: Icon(
+                            Icons.lock_open_rounded,
+                            size: 36,
+                            color: colorScheme.onPrimaryContainer,
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  if (_errorMessage != null) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      _errorMessage!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.error,
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        greeting,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: AppSpacing.xl),
-                  AppPrimaryButton(
-                    label: 'Log In',
-                    isLoading: _isSubmitting,
-                    onPressed: _isSubmitting ? null : _loginWithPassword,
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Log in to continue to your books.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      TextField(
+                        controller: _usernameController,
+                        enabled: !_isSubmitting,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Username',
+                          prefixIcon: Icon(Icons.person_outline_rounded),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      TextField(
+                        controller: _pinController,
+                        enabled: !_isSubmitting,
+                        obscureText: _obscurePin,
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _loginWithPassword(),
+                        decoration: InputDecoration(
+                          labelText: 'PIN (4 or 6 digits)',
+                          counterText: '',
+                          prefixIcon: const Icon(Icons.pin_outlined),
+                          suffixIcon: IconButton(
+                            onPressed: () =>
+                                setState(() => _obscurePin = !_obscurePin),
+                            icon: Icon(
+                              _obscurePin
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_errorMessage != null) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          _errorMessage!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.error,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.xl),
+                      AppPrimaryButton(
+                        label: 'Log In',
+                        isLoading: _isSubmitting,
+                        onPressed: _isSubmitting ? null : _loginWithPassword,
+                      ),
+                      if (widget.biometricAvailable) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        AppSecondaryButton(
+                          label: 'Log In with Fingerprint / Face Lock',
+                          icon: Icons.fingerprint_rounded,
+                          onPressed: _isSubmitting
+                              ? null
+                              : _loginWithBiometrics,
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.lg),
+                      TextButton(
+                        onPressed: _isSubmitting ? null : _confirmSwitchAccount,
+                        child: const Text('Create a Different Account'),
+                      ),
+                    ],
                   ),
-                  if (widget.biometricAvailable) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    AppSecondaryButton(
-                      label: 'Log In with Fingerprint / Face Lock',
-                      icon: Icons.fingerprint_rounded,
-                      onPressed: _isSubmitting ? null : _loginWithBiometrics,
-                    ),
-                  ],
-                  const SizedBox(height: AppSpacing.lg),
-                  TextButton(
-                    onPressed: _isSubmitting ? null : _confirmSwitchAccount,
-                    child: const Text('Create a Different Account'),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -546,86 +554,90 @@ class _BiometricSetupScreenState extends ConsumerState<BiometricSetupScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 84,
-                      height: 84,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        borderRadius: AppRadius.xlAll,
+        child: Stack(
+          children: [
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 84,
+                          height: 84,
+                          decoration: BoxDecoration(
+                            color: colorScheme.primaryContainer,
+                            borderRadius: AppRadius.xlAll,
+                          ),
+                          child: Icon(
+                            Icons.fingerprint_rounded,
+                            size: 48,
+                            color: colorScheme.onPrimaryContainer,
+                          ),
+                        ),
                       ),
-                      child: Icon(
-                        Icons.fingerprint_rounded,
-                        size: 48,
-                        color: colorScheme.onPrimaryContainer,
+                      const SizedBox(height: AppSpacing.xl),
+                      Text(
+                        'Lock App with Fingerprint or Face Lock?',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  Text(
-                    'Lock App with Fingerprint or Face Lock?',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    widget.biometricAvailable
-                        ? 'Use your phone\'s Fingerprint or Face Lock to quickly unlock My Expense Book and keep your finances private. You can change this anytime in Settings.'
-                        : 'Your device does not currently have Fingerprint or Face Lock enrolled. You can enable App Lock anytime in Settings.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (_errorMessage != null) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      _errorMessage!,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.error,
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        widget.biometricAvailable
+                            ? 'Use your phone\'s Fingerprint or Face Lock to quickly unlock My Expense Book and keep your finances private. You can change this anytime in Settings.'
+                            : 'Your device does not currently have Fingerprint or Face Lock enrolled. You can enable App Lock anytime in Settings.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: AppSpacing.xxl),
-                  if (widget.biometricAvailable) ...[
-                    AppPrimaryButton(
-                      label: 'Enable Fingerprint / Face Lock',
-                      icon: Icons.fingerprint_rounded,
-                      isLoading: _isBusy,
-                      onPressed: _isBusy
-                          ? null
-                          : () => _complete(enableLock: true),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppSecondaryButton(
-                      label: 'Not Now',
-                      onPressed: _isBusy
-                          ? null
-                          : () => _complete(enableLock: false),
-                    ),
-                  ] else
-                    AppPrimaryButton(
-                      label: 'Continue to App',
-                      isLoading: _isBusy,
-                      onPressed: _isBusy
-                          ? null
-                          : () => _complete(enableLock: false),
-                    ),
-                ],
+                      if (_errorMessage != null) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.error,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.xxl),
+                      if (widget.biometricAvailable) ...[
+                        AppPrimaryButton(
+                          label: 'Enable Fingerprint / Face Lock',
+                          icon: Icons.fingerprint_rounded,
+                          isLoading: _isBusy,
+                          onPressed: _isBusy
+                              ? null
+                              : () => _complete(enableLock: true),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppSecondaryButton(
+                          label: 'Not Now',
+                          onPressed: _isBusy
+                              ? null
+                              : () => _complete(enableLock: false),
+                        ),
+                      ] else
+                        AppPrimaryButton(
+                          label: 'Continue to App',
+                          isLoading: _isBusy,
+                          onPressed: _isBusy
+                              ? null
+                              : () => _complete(enableLock: false),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

@@ -235,8 +235,8 @@ class SecurityService {
     if (!normalizedEmail.contains('@') || !normalizedEmail.contains('.')) {
       throw ArgumentError('Enter a valid email address.');
     }
-    if (password.length < 6) {
-      throw ArgumentError('Password must be at least 6 characters.');
+    if (password.length < 4) {
+      throw ArgumentError('PIN must be at least 4 digits.');
     }
 
     String nowIso = DateTime.now().toUtc().toIso8601String();
@@ -476,6 +476,21 @@ class SecurityService {
   }
 
   Future<void> clearAccount() => _store.delete(_accountKey);
+
+  Future<void> deleteAccount() async {
+    final raw = await _store.read(_accountKey);
+    if (raw != null && raw.isNotEmpty) {
+      final record = jsonDecode(raw) as Map<String, dynamic>;
+      final token = record['cloudToken'] as String?;
+      if (cloudApi != null && token != null && token.isNotEmpty) {
+        await cloudApi!.deleteAccount(
+          token: token,
+          baseUrlOverride: record['cloudApiUrl'] as String?,
+        );
+      }
+    }
+    await clearAccount();
+  }
 
   Future<bool> hasPin() async {
     try {

@@ -315,6 +315,33 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _confirmDeleteAccount(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await AppConfirmationDialog.show(
+      context,
+      title: 'Delete Account?',
+      message:
+          'This permanently deletes your user account and all local & cloud data '
+          '(transactions, categories, budgets, and PIN). This cannot be undone.',
+      confirmLabel: 'Delete Account',
+      isDestructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      await ref.read(financeStateProvider.notifier).deleteAllData();
+      await ref.read(authStateProvider.notifier).deleteAccount();
+      if (!context.mounted) return;
+      context.go('/auth');
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not delete account: $e')),
+      );
+    }
+  }
+
   String _timeoutLabel(int seconds) => switch (seconds) {
     0 => 'Immediately',
     30 => '30 seconds',
@@ -1063,6 +1090,28 @@ class SettingsScreen extends ConsumerWidget {
                 'Exported files outside app storage are not affected.',
               ),
               onTap: () => _confirmDeleteAllData(context, ref),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: Icon(
+                Icons.person_remove_outlined,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                'Delete Account',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: const Text(
+                'Permanently deletes your user account and all local & cloud data.',
+              ),
+              onTap: () => _confirmDeleteAccount(context, ref),
             ),
           ),
           const SizedBox(height: AppSpacing.xxl),

@@ -95,6 +95,12 @@ class AuthController extends AsyncNotifier<AuthSnapshot> {
     await security.clearAccount();
     state = AsyncData(await security.getAuthSnapshot());
   }
+
+  Future<void> deleteAccount() async {
+    final security = ref.read(securityServiceProvider);
+    await security.deleteAccount();
+    state = AsyncData(await security.getAuthSnapshot());
+  }
 }
 
 final authStateProvider = AsyncNotifierProvider<AuthController, AuthSnapshot>(

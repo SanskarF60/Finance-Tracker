@@ -8,7 +8,6 @@ import 'package:my_expense_book/app/state/first_launch_bootstrapper.dart';
 import 'package:my_expense_book/domain/value_objects/domain_enums.dart';
 import 'package:my_expense_book/features/accounts/presentation/account_detail_screen.dart';
 import 'package:my_expense_book/features/accounts/presentation/accounts_screen.dart';
-import 'package:my_expense_book/features/activity/presentation/activity_screen.dart';
 import 'package:my_expense_book/features/activity/presentation/transaction_detail_screen.dart';
 import 'package:my_expense_book/features/backup/presentation/backup_screen.dart';
 import 'package:my_expense_book/features/backup/presentation/csv_export_screen.dart';
@@ -231,19 +230,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/export-csv',
         builder: (context, state) => const CsvExportScreen(),
       ),
+      GoRoute(
+        path: '/home',
+        redirect: (context, state) => '/tap',
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return AppShellScaffold(navigationShell: navigationShell);
         },
         branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/home',
-                builder: (context, state) => const ActivityScreen(),
-              ),
-            ],
-          ),
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -285,7 +280,7 @@ class AppShellScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selectedNavIndex = navigationShell.currentIndex.clamp(0, 2);
+    final selectedNavIndex = navigationShell.currentIndex.clamp(0, 1);
 
     return BackButtonListener(
       onBackButtonPressed: () async {
@@ -310,11 +305,6 @@ class AppShellScaffold extends StatelessWidget {
             onDestinationSelected: (index) =>
                 _onDestinationSelected(context, index),
             destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.list_alt_outlined),
-                selectedIcon: Icon(Icons.list_alt_rounded),
-                label: 'History',
-              ),
               NavigationDestination(
                 icon: Icon(Icons.radio_button_checked_outlined),
                 selectedIcon: Icon(Icons.radio_button_checked_rounded),

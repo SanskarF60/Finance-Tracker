@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:my_expense_book/app/theme/app_tokens.dart';
 import 'package:my_expense_book/core/widgets/app_buttons.dart';
 
-/// Reusable empty state placeholder with optional action button.
-class AppEmptyState extends StatelessWidget {
+/// Reusable empty state placeholder with a gentle floating icon animation.
+class AppEmptyState extends StatefulWidget {
   const AppEmptyState({
     required this.title,
     this.description,
@@ -21,6 +21,23 @@ class AppEmptyState extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
+  State<AppEmptyState> createState() => _AppEmptyStateState();
+}
+
+class _AppEmptyStateState extends State<AppEmptyState>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -31,38 +48,60 @@ class AppEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: AppRadius.lgAll,
-              ),
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                final t = Curves.easeInOut.transform(_controller.value);
+                return Transform.translate(
+                  offset: Offset(0, -6 * t),
+                  child: Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary.withValues(
+                        alpha: 0.10 + (0.06 * t),
+                      ),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: colorScheme.primary.withValues(
+                          alpha: 0.22 + (0.12 * t),
+                        ),
+                      ),
+                    ),
+                    child: child,
+                  ),
+                );
+              },
               child: Icon(
-                icon,
-                size: AppIconSizes.xl,
-                color: colorScheme.onSurfaceVariant,
+                widget.icon,
+                size: 30,
+                color: colorScheme.primary,
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             Text(
-              title,
-              style: theme.textTheme.titleMedium,
+              widget.title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
               textAlign: TextAlign.center,
             ),
-            if (description != null) ...[
-              const SizedBox(height: AppSpacing.xs),
+            if (widget.description != null) ...[
+              const SizedBox(height: 4),
               Text(
-                description!,
-                style: theme.textTheme.bodyMedium?.copyWith(
+                widget.description!,
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
                 textAlign: TextAlign.center,
               ),
             ],
-            if (actionLabel != null && onAction != null) ...[
+            if (widget.actionLabel != null && widget.onAction != null) ...[
               const SizedBox(height: AppSpacing.lg),
-              AppPrimaryButton(label: actionLabel!, onPressed: onAction),
+              AppPrimaryButton(
+                label: widget.actionLabel!,
+                onPressed: widget.onAction,
+              ),
             ],
           ],
         ),

@@ -54,10 +54,10 @@ router.post('/signup', async (req, res) => {
     if (!email.includes('@') || !email.includes('.')) {
       return res.status(400).json({ error: 'Valid email address is required.' });
     }
-    if (password.length < 6) {
+    if (password.length < 4) {
       return res
         .status(400)
-        .json({ error: 'Password must be at least 6 characters.' });
+        .json({ error: 'PIN must be at least 4 digits.' });
     }
 
     const existing = await User.findOne({ email });
@@ -132,6 +132,18 @@ router.get('/me', requireAuth, async (req, res) => {
     return res.json({ user: serializeUser(user) });
   } catch {
     return res.status(500).json({ error: 'Failed to fetch user profile.' });
+  }
+});
+
+router.delete('/account', requireAuth, async (req, res) => {
+  try {
+    const deleted = await User.findByIdAndDelete(req.userId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    return res.json({ ok: true, message: 'Account deleted.' });
+  } catch {
+    return res.status(500).json({ error: 'Failed to delete account.' });
   }
 });
 
